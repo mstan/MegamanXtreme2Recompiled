@@ -1,0 +1,16 @@
+# Megaman Xtreme 2 (U) - Game Boy Color Static Recompiler Configuration
+
+[rom]
+path = "roms/Megaman Xtreme 2 (U) [C][!].gbc"
+output_dir = "generated"
+runtime_dir = "../../gb-recompiled/runtime"
+valid_crcs = [0x8FEDB6D8]
+output_prefix = "Megaman_Xtreme_2"
+
+[options]
+aggressive_scan = true
+emit_comments = true
+# Runtime-harvested seeds: ROM addresses that fell through to the interpreter on
+# a real playthrough. Each is a confirmed-real (zero-FP) function entry; the
+# analyzer recursive-descends from each. Regenerate from interp_fallbacks.log.
+trace_file = "mmx2_seeds.trace"

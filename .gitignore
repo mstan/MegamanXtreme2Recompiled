@@ -5,14 +5,12 @@
 !/.gitignore
 !/README.md
 !/megaman_xtreme2.toml
-!/mmx2_seeds.trace
-!/scripts/
-!/scripts/harvest_seeds.sh
+!/dispatch_misses.toml
 
 # --- Reference: what the wildcard above intentionally excludes ---------------
 # roms/                  copyrighted ROM image — provide your own (see README)
 # generated/             recompiler output + CMake build tree (regenerable)
 # logs/                  frame dumps / screenshots
-# interp_fallbacks.log   runtime trace (input to scripts/harvest_seeds.sh)
+# interp_fallbacks.log   runtime trace (input to: gbrecomp --harvest)
 # *.exe *.obj *.o *.a    native build artifacts
 # imgui.ini keybinds.ini runtime UI state

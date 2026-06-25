@@ -72,11 +72,12 @@ recompiler then recursive-descends from each seed, pulling in everything it call
   ┌─────────────────────────────────────────────────────────────────────┐
   │  1. PLAY / RUN          run the native build; it logs every           │
   │                         interpreter fallback to interp_fallbacks.log  │
-  │  2. HARVEST             scripts/harvest_seeds.sh  →  appends the ROM   │
-  │                         fallback addresses to mmx2_seeds.trace        │
+  │  2. HARVEST             gbrecomp --harvest interp_fallbacks.log        │
+  │                           --manifest dispatch_misses.toml  →  folds    │
+  │                         the ROM fallbacks into the seed manifest       │
   │  3. REGENERATE          gbrecomp --config megaman_xtreme2.toml         │
-  │                         (the analyzer treats each seed as a confirmed  │
-  │                          function entry and descends from it)         │
+  │                         (auto-ingests sibling dispatch_misses.toml;    │
+  │                          analyzer descends from each confirmed entry)  │
   │  4. REBUILD             cmake + ninja  →  new native exe               │
   │  5. RE-RUN & RE-HARVEST  repeat until ROM fallbacks converge to ~0     │
   └─────────────────────────────────────────────────────────────────────┘
@@ -88,8 +89,11 @@ forever. (Pass 1: 447 → 3, and those 3 are new/deeper code already added to th
 list.) A thorough playthrough that exercises every weapon/boss/menu/screen harvests
 the long tail; anything you never trigger simply stays on the interpreter safety net.
 
-`mmx2_seeds.trace` is wired into the build via `trace_file = "mmx2_seeds.trace"` in
-`megaman_xtreme2.toml`. Format is one `bank:HEXADDR` per line.
+Seeds live in `dispatch_misses.toml` (Tier-0 manifest), which the recompiler
+**auto-ingests** when it sits next to `megaman_xtreme2.toml` — no `trace_file`
+wiring needed. Each `[[miss]]` records `bank` / `addr` / `hits`. (This replaces
+the retired `mmx2_seeds.trace` + `scripts/harvest_seeds.sh`; `gbrecomp --harvest`
+is now the built-in, engine-wide harvester.)
 
 ---
 
@@ -134,8 +138,9 @@ PATH="$CLEAN_PATH" ninja -C generated/build      # -> generated/build/Megaman_Xt
 # 3. Run it (SDL window; TCP debug server on 127.0.0.1:4370).
 PATH="$CLEAN_PATH" ./generated/build/Megaman_Xtreme_2.exe
 
-# 4. Harvest the new run's fallbacks back into the seed list, then GOTO 1.
-scripts/harvest_seeds.sh
+# 4. Harvest the new run's fallbacks into the manifest, then GOTO 1.
+PATH="$CLEAN_PATH" ../gb-recompiled/build/bin/gbrecomp.exe \
+  --harvest generated/build/interp_fallbacks.log --manifest dispatch_misses.toml
 ```
 
 ---
@@ -161,9 +166,8 @@ scripts/harvest_seeds.sh
    standalone.
 
 ### Note on current build/seed state
-The seed file currently holds **450** entries. The last *full* regenerate/build in this
-repo's history used the first **447** (yielding 16,240 functions); the 3 additional
-deeper sites were harvested afterward and will be incorporated on the next regenerate.
+The manifest currently holds **487** seeds (the prior 450 `.trace` entries migrated
+forward, plus 37 deeper sites harvested from a fuller playthrough on 2026-06-25).
 `generated/` is gitignored, so this is purely a "re-run step 1–2 to catch up" note.
 
 ---
@@ -172,9 +176,8 @@ deeper sites were harvested afterward and will be incorporated on the next regen
 
 | Path | Purpose |
 |---|---|
-| `megaman_xtreme2.toml` | Recompiler config: ROM path/CRC, output, options, `trace_file` seed wiring |
-| `mmx2_seeds.trace` | Harvested zero-FP function-entry seeds (`bank:HEXADDR` per line) |
-| `scripts/harvest_seeds.sh` | Turns `interp_fallbacks.log` into new seeds (step 2 of the loop) |
+| `megaman_xtreme2.toml` | Recompiler config: ROM path/CRC, output, options |
+| `dispatch_misses.toml` | Tier-0 manifest: harvested zero-FP function-entry seeds (auto-ingested) |
 | `README.md` | This file |
 | `.gitignore` | Whitelist model — only the above are tracked; ROM/build/logs excluded |
 

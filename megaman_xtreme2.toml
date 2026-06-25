@@ -10,7 +10,10 @@ output_prefix = "Megaman_Xtreme_2"
 [options]
 aggressive_scan = true
 emit_comments = true
-# Runtime-harvested seeds: ROM addresses that fell through to the interpreter on
-# a real playthrough. Each is a confirmed-real (zero-FP) function entry; the
-# analyzer recursive-descends from each. Regenerate from interp_fallbacks.log.
-trace_file = "mmx2_seeds.trace"
+# Runtime-harvested seeds live in the sibling dispatch_misses.toml (Tier-0
+# manifest), auto-ingested as entry-point seeds — no trace_file needed. Each is
+# a confirmed-real (zero-FP) function entry that fell through to the interpreter
+# on a real playthrough; the analyzer recursive-descends from each.
+# Refresh after a play session with:
+#   gbrecomp --harvest generated/build/interp_fallbacks.log --manifest dispatch_misses.toml
+# (Migrated 2026-06-25 from the retired mmx2_seeds.trace + harvest_seeds.sh.)

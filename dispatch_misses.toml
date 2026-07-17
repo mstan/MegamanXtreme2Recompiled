@@ -643,6 +643,11 @@ hits = 0
 
 [[miss]]
 bank = 0
+addr = 0x0FA7
+hits = 1
+
+[[miss]]
+bank = 0
 addr = 0x0FA9
 hits = 0
 

@@ -38,6 +38,70 @@ static int s_ws_bg_best_bad = 1000000;
 static uint16_t s_ws_camera_x = 0;
 static uint16_t s_ws_camera_y = 0;
 
+/* func_278c is the lightweight projectile/effect viewport test. It accepts
+ * camera-relative X in [0,160) and Y in [0,144), returning A=0 when visible
+ * and A=0xff otherwise. Normal X-buster shots call it and therefore retire
+ * at the native edge; charged shots use a different update path.
+ *
+ * In an armed, validated wide frame, the 00:278c dispatcher entry rescues
+ * only objects that are outside the native horizontal rectangle but inside
+ * the extended rectangle. Handling the entry gives the hook the stable
+ * object-page register before the native test uses it as scratch. Native-
+ * rectangle objects, vertical rejects, objects outside the wide view, and
+ * every native-width run continue through the original ROM code unchanged. */
+#define MMX2_PROJECTILE_CULL_ENTRY 0x278cu
+
+static int mmx2_ws_rescue_projectile_cull(struct GBContext *ctx) {
+    uint16_t object_x, object_y, camera_x, camera_y;
+    int rel_x, rel_y;
+    uint16_t base;
+
+    /* MMX2 keeps the player object in WRAM but uses enabled cartridge RAM
+     * pages (notably B0 for X-buster shots) for several effect objects. */
+    if (!ctx || !g_gbws_active || g_gbws_pillarbox ||
+        ctx->d < 0xA0u || ctx->d > 0xDFu) return 0;
+
+    base = (uint16_t)((uint16_t)ctx->d << 8);
+    object_x = (uint16_t)(gb_read8(ctx, (uint16_t)(base + 8u)) |
+                          ((uint16_t)gb_read8(ctx, (uint16_t)(base + 9u)) << 8));
+    object_y = (uint16_t)(gb_read8(ctx, (uint16_t)(base + 5u)) |
+                          ((uint16_t)gb_read8(ctx, (uint16_t)(base + 6u)) << 8));
+    camera_x = (uint16_t)(ctx->wram[0x0A08] |
+                          ((uint16_t)ctx->wram[0x0A09] << 8));
+    camera_y = (uint16_t)(ctx->wram[0x0A05] |
+                          ((uint16_t)ctx->wram[0x0A06] << 8));
+    rel_x = (int)(int16_t)(uint16_t)(object_x - camera_x);
+    rel_y = (int)(int16_t)(uint16_t)(object_y - camera_y);
+
+    if ((rel_x >= 0 && rel_x < 160) || rel_x < -g_gbws_extra_left ||
+        rel_x >= 160 + g_gbws_extra_right || rel_y < 0 || rel_y >= 144)
+        return 0;
+
+    /* Reproduce the successful func_278c result. The coordinate-test path
+     * through 27ba consumes 224 cycles and leaves BC holding relative Y and
+     * L at CA06; the original 27bc-27c1 tail consumes the remaining 40. */
+    ctx->b = (uint8_t)((uint16_t)rel_y >> 8);
+    ctx->c = (uint8_t)rel_y;
+    ctx->l = 0x06;
+    ctx->pc = 0x27bc;
+    gb_tick(ctx, 224);
+    ctx->pc = 0x27be;
+    gb_tick(ctx, 12);
+    ctx->a = gb_read8(ctx, 0xFFA2);
+    ctx->d = ctx->a;
+    ctx->pc = 0x27bf;
+    gb_tick(ctx, 4);
+    ctx->h = ctx->d;
+    ctx->pc = 0x27c0;
+    gb_tick(ctx, 4);
+    gb_xor8(ctx, ctx->a);
+    ctx->pc = 0x27c1;
+    gb_tick(ctx, 4);
+    gb_ret(ctx);
+    gb_tick(ctx, 16);
+    return 1;
+}
+
 #define MMX2_WRAM_BANK_SIZE 0x1000u
 #define MMX2_VRAM_BANK_SIZE 0x2000u
 
@@ -253,6 +317,12 @@ static void mmx2_wram_write_hook(struct GBContext *ctx, uint16_t addr, uint8_t v
 }
 
 uint16_t game_max_view_width(void) { return GB_WS_MAX_VIEW_WIDTH; }
+
+int game_dispatch_override(struct GBContext *ctx, uint16_t addr) {
+    if (addr == MMX2_PROJECTILE_CULL_ENTRY)
+        return mmx2_ws_rescue_projectile_cull(ctx);
+    return 0;
+}
 
 void game_extended_view_init(struct GBContext *ctx,
                              uint32_t extra_left, uint32_t extra_right) {

@@ -22,15 +22,16 @@ vendored here (see [Dependencies](#dependencies) and [What's in this repo](#what
 | Metric | Value |
 |---|---|
 | Native functions statically recompiled | **16,240** (`0x3F70`) |
-| ROM-resident interpreter-fallback sites | **447 → 3** after one seed-harvest pass |
-| Remaining ROM misses | 3 deeper sites (already added to the seed list → cleared on next regenerate) |
+| ROM-resident interpreter-fallback sites | **447 → 0 observed** after seed-harvest convergence |
+| Remaining ROM misses | 0 in the current native and widescreen boot smoke tests |
 | Dominant remaining fallback | **HRAM `0xFF87`** — the runtime-copied OAM-DMA-wait loop (~24.5k interpreter entries in an ~11s boot window) |
 | Runtime health | Boots, loads battery RAM, runs main loop, no crash |
-| Visual confirmation (title screen / gameplay frame) | ⬜ not yet captured |
+| Visual confirmation (title screen / gameplay frame) | ✅ live-play confirmed |
 
 The headline result: a single pass of the harvest loop (below) collapsed the
-ROM-code interpreter fallbacks from **447 distinct sites to 3**. What remains is
-almost entirely **not** missing ROM functions — it's the HRAM helper that lives in
+ROM-code interpreter fallbacks from **447 distinct sites to 0 in the current
+native and widescreen boot smoke tests**. What remains is **not** missing ROM
+functions — it's the HRAM helper that lives in
 RAM at runtime and is handled by a different mechanism (see [Remaining work](#remaining-work)).
 
 ---
@@ -170,20 +171,20 @@ only when its ROM bank matches a native streamer-edge column with zero
 mismatches; unsupported scenes remain pillarboxed. MMX2's low-only native
 sprite draws invalidate the 16-bit unwrap context, while full low/high pairs
 remain eligible for margin placement; this prevents a stale high byte from
-moving native sprites by 256 pixels. No generated C is edited, and native-width
-dumps are byte-identical with the module present.
+moving native sprites by 256 pixels. The separate normal-buster viewport test
+is extended only for shots in the armed margins; live OAM traces reach raw X
+218 on the right and wrap into the signed left margin instead of retiring at
+the native edge. No generated C is edited, and native-width dumps are
+byte-identical with the module present.
 
 ---
 
 ## Remaining work / next steps
 
-1. **Converge the ROM fallbacks.** The seed list already contains the 3 deeper sites
-   from pass 2 (`0:01B4`, `0:106A`, `0:19B4`); regenerate + rebuild to clear them, then
-   re-run and re-harvest until a representative playthrough yields ~0 new ROM sites.
-2. **Visually confirm progress.** Capture title-screen / gameplay frames (the engine
-   supports `--dump-frames` / screenshots) to verify it's reaching the title screen and
-   attract/gameplay, not just running a boot loop.
-3. **Close the HRAM `0xFF87` fallback** — the dominant remaining one. It's the
+1. **Keep ROM fallback coverage converged.** The current native and widescreen
+   smoke tests report zero ROM-resident fallbacks. Continue harvesting longer
+   representative playthroughs if a new bank/address appears.
+2. **Close the HRAM `0xFF87` fallback** — the dominant remaining one. It's the
    runtime-copied OAM-DMA-wait loop, so it's not a missing ROM function. Two options:
    - *Quick:* capture MMX2's actual HRAM bytes (Ghidra / debug-server dump — do **not**
      guess) and add the pattern to `gbrt_try_execute_hram_stub`.
@@ -192,13 +193,13 @@ dumps are byte-identical with the module present.
      makes any runtime-relocated routine truly static, for every game — not per-pattern.
      Either way the native replacement must reproduce **cycle timing** (the PPU/DMA
      state machines are cycle-driven).
-4. **Broaden widescreen live-play validation** across enemy/projectile entry,
+3. **Broaden widescreen live-play validation** across enemy/projectile entry,
    boss rooms, stage transitions, and savestate restore before enabling it in a
    release build.
 
 ### Note on current build/seed state
-The manifest currently holds **487** seeds (the prior 450 `.trace` entries migrated
-forward, plus 37 deeper sites harvested from a fuller playthrough on 2026-06-25).
+The manifest currently holds **488** seeds (the prior 450 `.trace` entries migrated
+forward, plus deeper sites harvested from fuller playthroughs through 2026-07-17).
 `generated/` is gitignored, so this is purely a "re-run step 1–2 to catch up" note.
 
 ---

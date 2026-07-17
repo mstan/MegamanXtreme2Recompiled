@@ -162,12 +162,13 @@ GBCRECOMP_VIEW_WIDTH=256 PATH="$CLEAN_PATH" \
   ./generated_ws/build/Megaman_Xtreme_2.exe
 ```
 
-The module widens the shared object-culling bounds, carries signed sprite X
-through the runtime sidecar, and supplies margin BG tiles from a validated clone
-of MMX2's map lookup and 2x2 metatile writer. The cache opens only when its ROM
-bank matches a native streamer-edge column with zero mismatches; unsupported
-scenes remain pillarboxed. No generated C is edited, and native-width dumps are
-byte-identical with the module present.
+The module carries signed sprite X through the runtime sidecar and supplies
+margin BG tiles from a validated clone of MMX2's map lookup and 2x2 metatile
+writer. The native object window already covers the complete 256-pixel view, so
+it is deliberately left unchanged to avoid extra OAM pressure. The cache opens
+only when its ROM bank matches a native streamer-edge column with zero
+mismatches; unsupported scenes remain pillarboxed. No generated C is edited,
+and native-width dumps are byte-identical with the module present.
 
 ---
 

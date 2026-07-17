@@ -11,11 +11,9 @@
  *   0xC200     shadow OAM page (OAM DMA source 0xC2)
  *   0xCB80/81  current draw object's 16-bit screen X (raw OAM domain: +8
  *              biased low byte gets per-tile offsets added by func_1320)
- *   00:34ea    ADD A,$40   left slack of the shared on-screen test func_34d6
- *   00:34f2    SUB $38     low byte of the 0x138 right bound of func_34d6
- * func_34d6 gates draw-skip, despawn AND buster shots, so widening these two
- * immediates widens culling for everything at once. Spawns stay vanilla
- * (column-streaming driven) — SMB "native spawns + wide culling" policy.
+ * func_34d6's vanilla object window is relX in [-64,+248), which already
+ * covers the complete 256-pixel view [-48,+208) with guard room. Keep it
+ * vanilla: widening it further needlessly raises active-object/OAM pressure.
  */
 #include "game_extras.h"
 #include "gbrt.h"
@@ -34,11 +32,11 @@ const char *game_get_name(void) { return "Megaman Xtreme 2"; }
 
 #ifdef MMX2_HAS_WS
 
-static uint32_t s_ws_left = 0;
-static uint32_t s_ws_right = 0;
 static int s_ws_bg_rom_bank = -1;
 static int s_ws_bg_best_bank = -1;
 static int s_ws_bg_best_bad = 1000000;
+static uint16_t s_ws_camera_x = 0;
+static uint16_t s_ws_camera_y = 0;
 
 #define MMX2_WRAM_BANK_SIZE 0x1000u
 #define MMX2_VRAM_BANK_SIZE 0x2000u
@@ -173,6 +171,12 @@ void game_extended_view_update(struct GBContext *ctx) {
                            ((uint16_t)ctx->wram[0x0A09] << 8));
     camera_y = (uint16_t)(ctx->wram[0x0A05] |
                            ((uint16_t)ctx->wram[0x0A06] << 8));
+    /* Synthetic margins are drawn scanline-by-scanline after the native dot
+     * stream. Keep one coherent camera for the whole frame; re-reading these
+     * guest fields in every tile callback tears moving margins into vertical
+     * slivers when the game advances the camera mid-frame. */
+    s_ws_camera_x = camera_x;
+    s_ws_camera_y = camera_y;
     cam_mx = (uint16_t)(camera_x >> 4);
     cam_my = (uint16_t)(camera_y >> 4);
     bank = mmx2_bg_find_bank(ctx, cam_mx, cam_my);
@@ -210,10 +214,8 @@ int game_extended_view_bg_tile(struct GBContext *ctx, int screen_x,
     int quadrant;
 
     if (!ctx || s_ws_bg_rom_bank < 0 || !tile || !attr) return -1;
-    camera_x = (uint16_t)(ctx->wram[0x0A08] |
-                           ((uint16_t)ctx->wram[0x0A09] << 8));
-    camera_y = (uint16_t)(ctx->wram[0x0A05] |
-                           ((uint16_t)ctx->wram[0x0A06] << 8));
+    camera_x = s_ws_camera_x;
+    camera_y = s_ws_camera_y;
     world_x = (int)camera_x + screen_x;
     world_y = (int)camera_y + (int)scanline;
     if (world_x < 0 || world_y < 0) return -1;
@@ -241,32 +243,11 @@ static void mmx2_wram_write_hook(struct GBContext *ctx, uint16_t addr, uint8_t v
     gb_ws_publish_obj_context((int)(int16_t)(uint16_t)((hi << 8) | lo) - 8, lo);
 }
 
-/* ---- Cull-bound widening (config-declared [[imm_override]] sites) ---- */
-static uint8_t mmx2_imm_override(struct GBContext *ctx, uint8_t bank,
-                                 uint16_t pc, uint8_t orig) {
-    (void)ctx;
-    if (bank == 0x00 && pc == 0x34EA && orig == 0x40) {
-        /* relX left slack: -0x40 -> -(0x40 + extra_left) */
-        uint32_t v = 0x40u + s_ws_left;
-        return (uint8_t)(v > 0xFFu ? 0xFFu : v);
-    }
-    if (bank == 0x00 && pc == 0x34F2 && orig == 0x38) {
-        /* window width low byte: 0x138 -> 0x138 + extra_left + extra_right
-         * (no carry into the SBC $01 high byte for extras <= 0xC7 total). */
-        uint32_t v = 0x38u + s_ws_left + s_ws_right;
-        return (uint8_t)(v > 0xFFu ? 0xFFu : v);
-    }
-    return orig;
-}
-
 uint16_t game_max_view_width(void) { return GB_WS_MAX_VIEW_WIDTH; }
 
 void game_extended_view_init(struct GBContext *ctx,
                              uint32_t extra_left, uint32_t extra_right) {
     (void)ctx;
-    s_ws_left = extra_left;
-    s_ws_right = extra_right;
-
     /* OAM X16 sidecar: shadow OAM lives at 0xC200. */
     g_gbws_shadow_oam_page = 0xC2;
     g_gbws_oam_sidecar = 1;
@@ -275,9 +256,6 @@ void game_extended_view_init(struct GBContext *ctx,
     g_gbws_watch_lo = 0xCB80;
     g_gbws_watch_hi = 0xCB81;
     g_gbws_wram_write_hook = mmx2_wram_write_hook;
-
-    /* Widen the shared on-screen window (draw/despawn/shots). */
-    gbrt_imm_override_hook = mmx2_imm_override;
 
     /* game_extended_view_update opens this only after its native-map clone
      * validates exactly for the current scene. */

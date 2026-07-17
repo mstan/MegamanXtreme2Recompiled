@@ -16,15 +16,6 @@ emit_comments = true
 # Sibling dispatch_misses.toml (Tier-0 harvested seeds) is auto-ingested, same
 # as the canonical config.
 
-# Reviewed ALU-immediate sites routed through gbrt_imm_override8() so the
-# widescreen module (extras.c) can widen the shared on-screen test func_34d6
-# (draw-skip + despawn + buster shots). Identity without a runtime hook.
-[[imm_override]]
-bank = 0x00
-addr = 0x34EA
-note = "func_34d6 on-screen test: ADD A,$40 left slack"
-
-[[imm_override]]
-bank = 0x00
-addr = 0x34F2
-note = "func_34d6 on-screen test: SUB $38 low byte of 0x138 right bound"
+# func_34d6's native relX window [-64,+248) already covers the full 256-pixel
+# view [-48,+208). Do not widen it: extra offscreen objects only add OAM
+# pressure and can make visible actors flicker.

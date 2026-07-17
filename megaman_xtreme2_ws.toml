@@ -1,0 +1,30 @@
+# Megaman Xtreme 2 (U) - WIDESCREEN EXPERIMENT build
+# Parallel to megaman_xtreme2.toml but generated into generated_ws/ and linked
+# against the merged gb-recompiled master runtime.
+# The known-good build in generated/ stays untouched.
+
+[rom]
+path = "roms/Megaman Xtreme 2 (U) [C][!].gbc"
+output_dir = "generated_ws"
+runtime_dir = "../../gb-recompiled/runtime"
+valid_crcs = [0x8FEDB6D8]
+output_prefix = "Megaman_Xtreme_2"
+
+[options]
+aggressive_scan = true
+emit_comments = true
+# Sibling dispatch_misses.toml (Tier-0 harvested seeds) is auto-ingested, same
+# as the canonical config.
+
+# Reviewed ALU-immediate sites routed through gbrt_imm_override8() so the
+# widescreen module (extras.c) can widen the shared on-screen test func_34d6
+# (draw-skip + despawn + buster shots). Identity without a runtime hook.
+[[imm_override]]
+bank = 0x00
+addr = 0x34EA
+note = "func_34d6 on-screen test: ADD A,$40 left slack"
+
+[[imm_override]]
+bank = 0x00
+addr = 0x34F2
+note = "func_34d6 on-screen test: SUB $38 low byte of 0x138 right bound"

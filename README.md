@@ -145,6 +145,32 @@ PATH="$CLEAN_PATH" ../gb-recompiled/build/bin/gbrecomp.exe \
 
 ---
 
+## Experimental widescreen build
+
+Widescreen is opt-in and remains disabled by default. The parallel config keeps
+the canonical `generated/` tree untouched:
+
+```bash
+PATH="$CLEAN_PATH" ../gb-recompiled/build/bin/gbrecomp.exe \
+  --config megaman_xtreme2_ws.toml
+PATH="$CLEAN_PATH" cmake -G Ninja -S generated_ws -B generated_ws/build \
+  -DCMAKE_C_COMPILER=/c/msys64/mingw64/bin/gcc.exe \
+  -DCMAKE_CXX_COMPILER=/c/msys64/mingw64/bin/g++.exe \
+  -DCMAKE_MAKE_PROGRAM=/c/msys64/mingw64/bin/ninja.exe
+PATH="$CLEAN_PATH" ninja -C generated_ws/build
+GBCRECOMP_VIEW_WIDTH=256 PATH="$CLEAN_PATH" \
+  ./generated_ws/build/Megaman_Xtreme_2.exe
+```
+
+The module widens the shared object-culling bounds, carries signed sprite X
+through the runtime sidecar, and supplies margin BG tiles from a validated clone
+of MMX2's map lookup and 2x2 metatile writer. The cache opens only when its ROM
+bank matches a native streamer-edge column with zero mismatches; unsupported
+scenes remain pillarboxed. No generated C is edited, and native-width dumps are
+byte-identical with the module present.
+
+---
+
 ## Remaining work / next steps
 
 1. **Converge the ROM fallbacks.** The seed list already contains the 3 deeper sites
@@ -162,8 +188,9 @@ PATH="$CLEAN_PATH" ../gb-recompiled/build/bin/gbrecomp.exe \
      makes any runtime-relocated routine truly static, for every game — not per-pattern.
      Either way the native replacement must reproduce **cycle timing** (the PPU/DMA
      state machines are cycle-driven).
-4. **Commit the engine changes** to the `gb-recompiled` fork so this repo builds
-   standalone.
+4. **Broaden widescreen live-play validation** across enemy/projectile entry,
+   boss rooms, stage transitions, and savestate restore before enabling it in a
+   release build.
 
 ### Note on current build/seed state
 The manifest currently holds **487** seeds (the prior 450 `.trace` entries migrated
@@ -177,9 +204,11 @@ forward, plus 37 deeper sites harvested from a fuller playthrough on 2026-06-25)
 | Path | Purpose |
 |---|---|
 | `megaman_xtreme2.toml` | Recompiler config: ROM path/CRC, output, options |
+| `megaman_xtreme2_ws.toml` | Parallel opt-in widescreen config; outputs to `generated_ws/` |
+| `extras.c` | Game hooks for widescreen culling, sprites, and validated margin BG cache |
 | `dispatch_misses.toml` | Tier-0 manifest: harvested zero-FP function-entry seeds (auto-ingested) |
 | `README.md` | This file |
-| `.gitignore` | Whitelist model — only the above are tracked; ROM/build/logs excluded |
+| `.gitignore` | Whitelist model — only the source files above are tracked; ROM/build/logs excluded |
 
 **Not tracked (regenerable or external):** `generated/` (recompiler output + build
 tree), `roms/` (the ROM), `logs/`, `interp_fallbacks.log`, and the `gb-recompiled`

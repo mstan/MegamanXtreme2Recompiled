@@ -167,8 +167,11 @@ margin BG tiles from a validated clone of MMX2's map lookup and 2x2 metatile
 writer. The native object window already covers the complete 256-pixel view, so
 it is deliberately left unchanged to avoid extra OAM pressure. The cache opens
 only when its ROM bank matches a native streamer-edge column with zero
-mismatches; unsupported scenes remain pillarboxed. No generated C is edited,
-and native-width dumps are byte-identical with the module present.
+mismatches; unsupported scenes remain pillarboxed. MMX2's low-only native
+sprite draws invalidate the 16-bit unwrap context, while full low/high pairs
+remain eligible for margin placement; this prevents a stale high byte from
+moving native sprites by 256 pixels. No generated C is edited, and native-width
+dumps are byte-identical with the module present.
 
 ---
 

@@ -229,15 +229,24 @@ int game_extended_view_bg_tile(struct GBContext *ctx, int screen_x,
 }
 
 /* ---- Sidecar context publish ----
- * The game writes the current draw object's screen X (16-bit, raw OAM
- * domain) to 0xCB80 (lo) / 0xCB81 (hi) right before the metasprite writer
- * emits shadow-OAM entries as lo + per-tile offset. Publish that pair as the
- * unwrap context; the plausibility window in gb_ws_sidecar_track rejects
- * writes that don't belong to this object (HUD/cleared slots). */
+ * Full-coordinate draw paths write 0xCB80 (lo), then 0xCB81 (hi), before the
+ * metasprite writer emits shadow-OAM entries as lo + per-tile offset. Other
+ * paths (including X during normal motion) update only 0xCB80 and deliberately
+ * leave the old high byte alone because native OAM consumes only the low byte.
+ *
+ * A low-byte write therefore starts, but does not prove, a new 16-bit context:
+ * invalidate immediately and publish only if a following high-byte write
+ * completes the pair. Low-only draws safely use the sidecar's vanilla-byte
+ * fallback instead of inheriting another object's 00/01/FF high byte and
+ * moving the whole metasprite by +/-256 pixels. */
 static void mmx2_wram_write_hook(struct GBContext *ctx, uint16_t addr, uint8_t val) {
     uint8_t lo, hi;
     (void)val;
-    if (addr != 0xCB80 && addr != 0xCB81) return;
+    if (addr == 0xCB80) {
+        gb_ws_invalidate_obj_context();
+        return;
+    }
+    if (addr != 0xCB81) return;
     lo = ctx->wram[0x0B80];
     hi = ctx->wram[0x0B81];
     gb_ws_publish_obj_context((int)(int16_t)(uint16_t)((hi << 8) | lo) - 8, lo);

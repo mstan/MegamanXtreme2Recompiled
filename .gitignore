@@ -8,6 +8,9 @@
 !/dispatch_misses.toml
 !/megaman_xtreme2_ws.toml
 !/extras.c
+!/.gitmodules
+!/gb-recompiled
+!/recomp-ui
 
 # --- Reference: what the wildcard above intentionally excludes ---------------
 # roms/                  copyrighted ROM image — provide your own (see README)

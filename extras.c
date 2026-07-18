@@ -30,6 +30,10 @@
 
 const char *game_get_name(void) { return "Megaman Xtreme 2"; }
 
+/* CRC32 of roms/Megaman Xtreme 2 (U) [C][!].gbc — the ROM this project is
+ * recompiled from (the launcher gates the loaded ROM against this). */
+uint32_t game_get_expected_crc32(void) { return 0x8FEDB6D8u; }
+
 #ifdef MMX2_HAS_WS
 
 static int s_ws_bg_rom_bank = -1;

@@ -102,8 +102,7 @@ is now the built-in, engine-wide harvester.)
 
 This worktree replaces the old 16:9 path with adaptive widescreen, including
 32:9, enemy activation/culling across the view, bounded camera movement, and
-HUD/dialogue anchoring. Optional presentation interpolation keeps the native
-game and audio clocks intact.
+HUD/dialogue anchoring. Presentation follows the original game cadence.
 
 See [ADAPTIVE.md](ADAPTIVE.md) for the paired engine branch, build requirements,
 architecture, verified ROM bindings, validation and current playtesting limits.
@@ -112,11 +111,10 @@ The US ROM (CRC32 `8FEDB6D8`) is required and is not included.
 ```powershell
 ./Launch-Adaptive.ps1 -Build -Aspect fit
 ./Launch-Adaptive.ps1 -Aspect '32:9'
-./Launch-Adaptive.ps1 -Aspect fit -Interpolate
 ```
 
 Fit follows the window aspect. Enable the checkbox in recomp-ui's **Mods →
-Adaptive widescreen**, then choose an aspect and optional smooth motion. Play
+Adaptive widescreen**, then choose an aspect. Play
 saves the settings; unticking the mod restores native output. Generated code now lives
 under `generated_adaptive/`; the old widescreen config was removed.
 

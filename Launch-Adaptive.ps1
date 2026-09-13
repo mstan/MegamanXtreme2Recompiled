@@ -1,6 +1,5 @@
 param(
     [ValidateSet('fit','16:9','21:9','32:9','off')][string]$Aspect,
-    [switch]$Interpolate,
     [switch]$Build
 )
 $ErrorActionPreference='Stop'
@@ -9,7 +8,6 @@ $engineRoot=Join-Path (Split-Path $gameRoot -Parent) '_wt-mmx2-adaptive-engine'
 $toolRoot='C:\msys64\mingw64\bin'
 $originalPath=$env:PATH
 $originalAspect=$env:MMX2_WIDESCREEN
-$originalInterpolation=$env:MMX2_INTERPOLATE
 try {
     $env:PATH="$toolRoot;C:\Windows\System32;C:\Windows;$originalPath"
     Push-Location -LiteralPath $gameRoot
@@ -31,7 +29,6 @@ try {
     # Optional overrides seed the Mods controls; ordinary launches retain the
     # saved checkbox/aspect selection. The UI can change either before Play.
     if($PSBoundParameters.ContainsKey('Aspect')){$env:MMX2_WIDESCREEN=$Aspect}
-    if($PSBoundParameters.ContainsKey('Interpolate')){$env:MMX2_INTERPOLATE=[string][int]$Interpolate.IsPresent}
     $romPath=Join-Path $gameRoot 'roms/Megaman Xtreme 2 (U) [C][!].gbc'
     if(!(Test-Path -LiteralPath $romPath -PathType Leaf)){throw "ROM missing: $romPath"}
     if(!(Test-Path -LiteralPath "$gameRoot/generated_adaptive/build/Megaman_Xtreme_2.exe" -PathType Leaf)){throw 'Build the experiment first with -Build'}
@@ -41,5 +38,4 @@ try {
     Pop-Location
     $env:PATH=$originalPath
     $env:MMX2_WIDESCREEN=$originalAspect
-    $env:MMX2_INTERPOLATE=$originalInterpolation
 }

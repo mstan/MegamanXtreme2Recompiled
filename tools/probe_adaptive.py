@@ -12,7 +12,6 @@ class Probe:
         port_socket=socket.socket();port_socket.bind(('127.0.0.1',0));port=port_socket.getsockname()[1];port_socket.close()
         env=os.environ.copy();env['PATH']='C:/msys64/mingw64/bin;'+env['PATH']
         env.update(MMX2_WIDESCREEN=aspect,GBRECOMP_DEBUG_PORT=str(port),GBRECOMP_NO_LAUNCHER='1')
-        env['MMX2_INTERPOLATE']='0'
         env.pop('MMX2_ADAPTIVE_DUMP',None);env.pop('MMX2_ADAPTIVE_TRACE',None)
         route='60:S:2,180:S:2,300:A:2,420:A:2,540:S:2,660:A:2,'+','.join(f'{f}:A:2' for f in range(980,4381,40))
         args=[str(self.exe),'--input',route,'--log-file','logs/run.log']

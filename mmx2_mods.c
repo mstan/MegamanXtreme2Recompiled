@@ -22,7 +22,7 @@ static int valid_width(int width) { return width == -1 || (width >= 160 && width
 static void load(const char *base) {
     if (loaded) return;
     loaded = 1;
-    settings = (MMX2ModSettings){0, -1, 0};
+    settings = (MMX2ModSettings){0, -1};
     snprintf(config_path, sizeof(config_path), "%s%smmx2-mods.ini", base ? base : "",
              base && base[0] && base[strlen(base)-1] != '/' && base[strlen(base)-1] != '\\' ? "/" : "");
     FILE *f = fopen(config_path, "r");
@@ -32,7 +32,6 @@ static void load(const char *base) {
             if (sscanf(line, " %63[^= \t] = %d", key, &value) != 2) continue;
             if (!strcmp(key, "AdaptiveWidescreen") && (value == 0 || value == 1)) settings.widescreen = value;
             if (!strcmp(key, "Width") && valid_width(value)) settings.width = value;
-            if (!strcmp(key, "Interpolation") && (value == 0 || value == 1)) settings.interpolation = value;
         }
         fclose(f);
     }
@@ -49,8 +48,6 @@ static void load(const char *base) {
             if (valid_width(width)) { settings.width = width; settings.widescreen = 1; }
         }
     }
-    const char *smooth = getenv("MMX2_INTERPOLATE");
-    if (smooth && smooth[0]) settings.interpolation = atoi(smooth) != 0;
 }
 const MMX2ModSettings *mmx2_mod_settings(void) {
     if (!loaded) {
@@ -84,26 +81,19 @@ static int feature_get(void *ctx, int index, RecompLauncherCModFeature *out) {
     COPY(out->author, "Mega Man Xtreme 2 Recomp contributors");
     COPY(out->description, "Render a wider world with adaptive enemy spawning, bounded cameras and HUD anchoring.");
     COPY(out->status, settings.widescreen ? "Enabled" : "Disabled");
-    out->enabled = settings.widescreen; out->option_count = 2;
+    out->enabled = settings.widescreen; out->option_count = 1;
     return 1;
 }
 static int option_get(void *ctx, const char *package, const char *feature,
                       int index, RecompLauncherCModOption *out) {
     (void)ctx;
-    if (!out || !identity(package, feature) || index < 0 || index > 1) return 0;
+    if (!out || !identity(package, feature) || index != 0) return 0;
     memset(out, 0, sizeof(*out)); out->step = 1;
-    if (index == 0) {
-        out->type = RECOMP_MOD_OPTION_CHOICE; out->choice_count = 4;
-        COPY(out->id, "aspect"); COPY(out->label, "Aspect ratio");
-        COPY(out->description, "Fit follows the window, including 32:9 and wider.");
-        COPY(out->value, "Fit"); COPY(out->default_value, "Fit");
-        for (int i = 0; i < 4; i++) if (settings.width == widths[i]) COPY(out->value, aspects[i]);
-    } else {
-        out->type = RECOMP_MOD_OPTION_BOOLEAN;
-        COPY(out->id, "interpolation"); COPY(out->label, "Smooth motion (experimental)");
-        COPY(out->description, "Add interpolated presentations up to 120 Hz without changing game timing.");
-        COPY(out->value, settings.interpolation ? "true" : "false"); COPY(out->default_value, "false");
-    }
+    out->type = RECOMP_MOD_OPTION_CHOICE; out->choice_count = 4;
+    COPY(out->id, "aspect"); COPY(out->label, "Aspect ratio");
+    COPY(out->description, "Fit follows the window, including 32:9 and wider.");
+    COPY(out->value, "Fit"); COPY(out->default_value, "Fit");
+    for (int i = 0; i < 4; i++) if (settings.width == widths[i]) COPY(out->value, aspects[i]);
     return 1;
 }
 static int choice_get(void *ctx, const char *package, const char *feature,
@@ -124,9 +114,6 @@ static int set_option(void *ctx, const char *package, const char *feature,
     if (!identity(package, feature) || !option || !value) return 0;
     if (!strcmp(option, "aspect")) {
         for (int i = 0; i < 4; i++) if (!strcmp(value, aspects[i])) { settings.width = widths[i]; return 1; }
-    } else if (!strcmp(option, "interpolation")) {
-        if (!strcmp(value, "true") || !strcmp(value, "1")) { settings.interpolation = 1; return 1; }
-        if (!strcmp(value, "false") || !strcmp(value, "0")) { settings.interpolation = 0; return 1; }
     }
     return 0;
 }
@@ -134,8 +121,8 @@ static int commit(void *ctx, const char *image) {
     (void)ctx; (void)image; error[0] = 0;
     char temporary[1050]; snprintf(temporary, sizeof(temporary), "%s.tmp", config_path);
     FILE *f = fopen(temporary, "w");
-    int ok = f && fprintf(f, "[Mods]\nAdaptiveWidescreen=%d\nWidth=%d\nInterpolation=%d\n",
-                         settings.widescreen, settings.width, settings.interpolation) > 0;
+    int ok = f && fprintf(f, "[Mods]\nAdaptiveWidescreen=%d\nWidth=%d\n",
+                         settings.widescreen, settings.width) > 0;
     if (f && fclose(f) != 0) ok = 0;
     if (ok) {
 #ifdef _WIN32

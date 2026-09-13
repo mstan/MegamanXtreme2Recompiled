@@ -25,7 +25,6 @@ provider seam; use the current tip of both experiment branches together.
 ```powershell
 ./Launch-Adaptive.ps1 -Build -Aspect fit
 ./Launch-Adaptive.ps1 -Aspect '32:9'
-./Launch-Adaptive.ps1 -Aspect fit -Interpolate
 ./Launch-Adaptive.ps1 -Aspect off
 ```
 
@@ -38,8 +37,8 @@ GLES screenshot fix. The build uses that UI's ImGui and enables
 `RECOMP_UI_ENABLE_MODS`. The game box art is tracked under `recomp/launcher/`.
 
 Open **Mods → Adaptive widescreen** and tick its checkbox. Choose **Fit to
-window**, **16:9**, **21:9**, or **32:9**; **Smooth motion (experimental)** enables
-interpolation. Pressing Play saves these choices to `mmx2-mods.ini` beside the
+window**, **16:9**, **21:9**, or **32:9**.
+Pressing Play saves these choices to `mmx2-mods.ini` beside the
 executable. The mod is disabled by default. Explicit launcher command-line or
 environment presets seed the controls, and edits made in Mods take precedence.
 
@@ -49,7 +48,7 @@ Fit supports widths from 160 to 4096 game pixels. Taller windows retain native
 width with letterboxing. Display resolution is independent of these game pixels.
 
 Environment alternatives: `MMX2_WIDESCREEN=fit`, `16:9`, `21:9`, `32:9`, `off`,
-or an integer game-pixel width; `MMX2_INTERPOLATE=1` enables interpolation.
+or an integer game-pixel width.
 The old `GBCRECOMP_VIEW_WIDTH` control is retired for this game branch.
 
 ## Rendering and game behavior
@@ -76,18 +75,8 @@ The old `GBCRECOMP_VIEW_WIDTH` control is retired for this game branch.
   A sample of native scrolling-map tiles and attributes must agree with the
   world map; this rejects pause screens that reuse stage metadata with font VRAM.
 
-## Optional interpolation
-
-Interpolation is off by default. It interpolates captured actor positions and
-the camera between guest snapshots, including the game's slower actor update
-cadence. Teleports and stale identities snap. Tiles, animation frames, HUD,
-collision, input, CPU cycles, and audio remain on their original clocks.
-
-The host attempts one extra presentation halfway through each original frame,
-for a ceiling near 119.45 presentations/second. Audio recovery and missed
-deadlines skip midpoints. The local live-window probe observed about 93
-presentations/second while simulation stayed near 60; this is not a guaranteed
-120 FPS mode. Interpolation adds a small visual delay and remains experimental.
+The view uses the game's original frame cadence and captured positions.
+The experimental interpolation option and extra presentations have been removed.
 
 ## Validation
 
@@ -101,10 +90,9 @@ Run from the game worktree after building (Python 3, Windows):
 python tools/probe_adaptive.py
 python tools/probe_fit.py
 python tools/probe_gameplay.py
-python tools/probe_motion.py
 ```
 
-The first probe creates the state fixture needed by the other three. Each uses
+The first probe creates the state fixture needed by the other two. Each uses
 its own executable copy, save directory and TCP port under `logs/`; existing
 game saves are not used. No ROM or save-state fixture is committed.
 
@@ -112,9 +100,7 @@ Coverage includes native width, 16:9, 21:9, 32:9, 768 and 1024 pixels, balanced
 padding when a view exceeds area width, early enemy activation, native control
 scrolling into the next intro section, room-limit changes, dialogue, and live
 client resizing through 1800x400. Save/load replay compares RAM and pixels.
-Interpolation compares 4 KB of guest WRAM after the same input replay, verifies
-three distinct presentation phases without advancing guest state, and measures
-guest versus presentation cadence. Reports and captures are written to `logs/`.
+Reports and captures are written to `logs/`.
 Native mode also matched the original pre-experiment executable byte-for-byte
 at frames 300, 4400 and 4550 of the same input route. Pause/unpause and the
 160-pixel locked doorway area were visually checked at 32:9.

@@ -10,19 +10,16 @@
 #include "mmx2_map.h"
 
 #define MAX_SPRITES 1024
-typedef struct { int x,y; uint8_t tile,attr; unsigned key; } Sprite;
-typedef struct { unsigned key; int x,y,px,py,changed,interval,seen; } Motion;
+typedef struct { int x,y; uint8_t tile,attr; } Sprite;
 static struct {
     GBContext *ctx;
     int valid, bank, cx, cy, left, frame, count, build_count;
     int bound_left,bound_right,spawn_left,spawn_right,previous_left,previous_right;
-    unsigned captures, rescues,spawn_scans,spawn_reads,presents,midpoints;
+    unsigned captures, rescues,spawn_scans,spawn_reads;
     uint8_t vram[0x4000], bg[64], obj[64], lcdc, wx, wy;
     Sprite sprite[MAX_SPRITES], build[MAX_SPRITES];
     uint8_t owned[40], build_owned[40], oam[160];
     uint8_t opaque[GB_CUSTOM_FRAME_SIZE], priority[GB_CUSTOM_FRAME_SIZE];
-    Motion motion[MAX_SPRITES],camera;
-    int motion_count,previous_bank;
 } s;
 
 /* Presentation inspection never goes through the emulated bus or advances time. */
@@ -61,7 +58,6 @@ static void capture_actor(GBContext *ctx) {
             sp->attr=bank_byte(ctx,bank,ptr+5+n*4);
             if(flash)sp->attr|=0x13;
             if(flip)sp->attr^=0x20;
-            sp->key=0x1000000u|(page<<16)|(peek(ctx,base+0x44)<<8)|n;
             s.captures++;
         }
         if(emitted&&slot<40)s.build_owned[slot]=1;
@@ -172,31 +168,12 @@ static void capture(GBContext *ctx,uint16_t address) {
             sp->y=cy+(int)((uint8_t)(ry+dy))-16;
             sp->tile=(uint8_t)(peek(ctx,ptr+2)+tile_add);
             sp->attr=(peek(ctx,ptr+3)^(flip?0x20:0))|8;
-            sp->key=0x2000000u|(page<<16)|(alternate<<15)|n;
             s.captures++;
         }
         if (slot>=0 && slot<40) s.build_owned[slot]=1;
         slot=(slot+1)&63;
     }
 }
-static void update_motion(Motion *m,int x,int y,unsigned key) {
-    if(m->key!=key||s.frame-m->seen>3||abs(x-m->x)>64||abs(y-m->y)>64) {
-        *m=(Motion){key,x,y,x,y,s.frame,1,s.frame};return;
-    }
-    if(x!=m->x||y!=m->y) {
-        int interval=s.frame-m->changed;
-        m->px=m->x;m->py=m->y;m->x=x;m->y=y;m->changed=s.frame;
-        m->interval=interval==2?2:1;
-    }
-    m->seen=s.frame;
-}
-static double motion_alpha(const Motion *m) {
-    double a=(s.frame-m->changed+gb_custom_alpha)/m->interval;
-    return a<0?0:a>1?1:a;
-}
-static int rounded(double x) { return (int)(x+(x<0?-0.5:0.5)); }
-static int motion_x(const Motion *m) {return rounded(m->px+(m->x-m->px)*motion_alpha(m));}
-static int motion_y(const Motion *m) {return rounded(m->py+(m->y-m->py)*motion_alpha(m));}
 /* A pause/menu can retain the stage bank and camera limits while replacing
  * VRAM with font tiles. Prove that the native scrolling map still belongs to
  * the world before composing it across the extended view. */
@@ -232,18 +209,6 @@ static void snapshot(GBContext *ctx) {
     }
     s.build_count=0;memset(s.build_owned,0,40);
     if (!s.valid) {s.count=0;memset(s.owned,0,40);}
-    if(!s.valid||s.bank!=s.previous_bank){s.motion_count=0;memset(&s.camera,0,sizeof s.camera);}
-    s.previous_bank=s.bank;
-    for(int i=0;i<s.motion_count;) {
-        if(s.frame-s.motion[i].seen>4)s.motion[i]=s.motion[--s.motion_count];
-        else i++;
-    }
-    update_motion(&s.camera,s.cx,s.cy,1);
-    for(int i=0;i<s.count;i++) {
-        int j;for(j=0;j<s.motion_count;j++)if(s.motion[j].key==s.sprite[i].key)break;
-        if(j==s.motion_count && j<MAX_SPRITES){memset(&s.motion[j],0,sizeof(Motion));s.motion_count++;}
-        if(j<MAX_SPRITES)update_motion(&s.motion[j],s.sprite[i].x,s.sprite[i].y,s.sprite[i].key);
-    }
     if (getenv("MMX2_ADAPTIVE_TRACE") && s.frame%120==0) {
         fprintf(stderr,"[ADAPTIVE] frame=%d valid=%d bank=%02X camera=%d,%d bounds=%d..%d sprites=%d captures=%u rescues=%u scans=%u reads=%u\n",s.frame,s.valid,s.bank,s.cx,s.cy,s.bound_left,s.bound_right,s.count,s.captures,s.rescues,s.spawn_scans,s.spawn_reads);
     }
@@ -266,12 +231,7 @@ static void draw_sprite(uint32_t *out,int width,Sprite sp) {
 }
 static int render(GBContext *ctx,uint32_t *out,int width,const uint32_t *native) {
     s.left=view_left(s.cx,width);
-    s.presents++;if(gb_custom_alpha==0.5)s.midpoints++;
     if(!s.valid||!ctx->rom||width<=160)return 0;
-    int saved_cy=s.cy;
-    int cx=gb_custom_interpolation?motion_x(&s.camera):s.cx;
-    if(gb_custom_interpolation)s.cy=motion_y(&s.camera);
-    s.left=view_left(cx,width);
     uint32_t bg_colors[32];for(int i=0;i<32;i++)bg_colors[i]=color(s.bg,i);
     for(int y=0;y<144;y++) {
       int cached_mx=-1,block_valid=0;uint8_t tiles[4],attrs[4];
@@ -296,7 +256,6 @@ static int render(GBContext *ctx,uint32_t *out,int width,const uint32_t *native)
     }
     for(int i=s.count-1;i>=0;i--) {
         Sprite sp=s.sprite[i];
-        if(gb_custom_interpolation)for(int j=0;j<s.motion_count;j++)if(s.motion[j].key==sp.key){sp.x=motion_x(&s.motion[j]);sp.y=motion_y(&s.motion[j]);break;}
         draw_sprite(out,width,sp);
     }
     /* Split the bottom HUD into left/right groups. Center other window UI,
@@ -311,14 +270,13 @@ static int render(GBContext *ctx,uint32_t *out,int width,const uint32_t *native)
             }
         }
     }
-    s.cy=saved_cy;return 1;
+    return 1;
 }
 static void reset(GBContext *ctx) {
     /* States made by the retired margin renderer can carry a wider PPU stride. */
     GBPPU *ppu=(GBPPU*)ctx->ppu;
     if(ppu->view_stride!=160)ppu_set_view_margins(ppu,0,0);
     s.valid=0;s.count=s.build_count=0;
-    s.motion_count=0;memset(&s.camera,0,sizeof s.camera);
     memset(s.owned,0,40);memset(s.build_owned,0,40);
     s.bound_left=word(ctx,0xca0d);s.bound_right=word(ctx,0xca40)+160;
     int camera=(peek(ctx,0xcbd0)<<8)|peek(ctx,0xcbd1);
@@ -329,19 +287,18 @@ void mmx2_adaptive_init(GBContext *ctx) {
     memset(&s,0,sizeof s);s.ctx=ctx;
     gb_custom_render=NULL;gb_custom_snapshot=NULL;gb_custom_reset=NULL;
     gb_custom_read_tap=NULL;gb_custom_read_override=NULL;gbrt_imm_override_hook=NULL;
-    gb_custom_requested_width=0;gb_custom_width=160;gb_custom_interpolation=0;
+    gb_custom_requested_width=0;gb_custom_width=160;
     const MMX2ModSettings *mods=mmx2_mod_settings();
     if(!mods->widescreen)return;
     gb_custom_requested_width=mods->width;
     gb_custom_render=render;gb_custom_snapshot=snapshot;gb_custom_read_tap=capture;
     gb_custom_reset=reset;
-    gb_custom_interpolation=mods->interpolation;
     gb_custom_read_override=read_override;gbrt_imm_override_hook=draw_bound;
     fprintf(stderr,"[ADAPTIVE] custom renderer installed, width=%d\n",gb_custom_requested_width);
 }
 int mmx2_adaptive_debug(const char *cmd,int id,const char *json) {
     if(!strcmp(cmd,"mmx2_mod_state")) {
-        gb_debug_server_send_fmt("{\"id\":%d,\"enabled\":%d,\"width\":%d,\"interpolation\":%d}",id,gb_custom_render!=NULL,gb_custom_width,gb_custom_interpolation);return 1;
+        gb_debug_server_send_fmt("{\"id\":%d,\"enabled\":%d,\"width\":%d}",id,gb_custom_render!=NULL,gb_custom_width);return 1;
     }
     if(!strcmp(cmd,"mmx2_buttons")) {
         const char *p=strstr(json,"\"buttons\"");unsigned mask=0;
@@ -352,14 +309,6 @@ int mmx2_adaptive_debug(const char *cmd,int id,const char *json) {
         if(!mask)*q++='-';strcpy(q,":4294967295");
         gb_platform_set_input_script(script);
         gb_debug_server_send_fmt("{\"id\":%d,\"ok\":true}",id);return 1;
-    }
-    if(!strcmp(cmd,"mmx2_interpolate")) {
-        const char *p=strstr(json,"\"enabled\"");
-        if(p&&(p=strchr(p,':')))gb_custom_interpolation=atoi(p+1)!=0;
-        gb_debug_server_send_fmt("{\"id\":%d,\"enabled\":%d}",id,gb_custom_interpolation);return 1;
-    }
-    if(!strcmp(cmd,"mmx2_present_stats")) {
-        gb_debug_server_send_fmt("{\"id\":%d,\"presents\":%u,\"midpoints\":%u,\"frames\":%d}",id,s.presents,s.midpoints,s.frame);return 1;
     }
     if(!strcmp(cmd,"mmx2_save")||!strcmp(cmd,"mmx2_load")) {
         int ok=!strcmp(cmd,"mmx2_save")?gb_context_save_state_file(s.ctx,"logs/probe.state"):gb_context_load_state_file(s.ctx,"logs/probe.state");
@@ -373,15 +322,11 @@ int mmx2_adaptive_debug(const char *cmd,int id,const char *json) {
     }
     if(!strcmp(cmd,"mmx2_capture")) {
         static uint32_t pixels[GB_CUSTOM_FRAME_SIZE];
-        double saved_alpha=gb_custom_alpha;
-        const char *phase=strstr(json,"\"phase\"");
-        if(phase&&(phase=strchr(phase,':')))gb_custom_alpha=atof(phase+1);
         const uint32_t *native=((GBPPU*)s.ctx->ppu)->rgb_framebuffer;
         if(!render(s.ctx,pixels,gb_custom_width,native)) {
             for(int i=0;i<gb_custom_width*144;i++)pixels[i]=0xff000000u;
             for(int y=0;y<144;y++)memcpy(pixels+y*gb_custom_width+(gb_custom_width-160)/2,native+y*160,160*sizeof(uint32_t));
         }
-        gb_custom_alpha=saved_alpha;
         FILE *f=fopen("logs/probe.ppm","wb");
         if(f) {fprintf(f,"P6\n%d 144\n255\n",gb_custom_width);for(int i=0;i<gb_custom_width*144;i++){uint8_t rgb[3]={(uint8_t)(pixels[i]>>16),(uint8_t)(pixels[i]>>8),(uint8_t)pixels[i]};fwrite(rgb,1,3,f);}fclose(f);}
         gb_debug_server_send_fmt("{\"id\":%d,\"ok\":%s}",id,f?"true":"false");return 1;

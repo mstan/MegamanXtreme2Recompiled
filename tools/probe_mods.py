@@ -34,27 +34,26 @@ class LauncherProbe(Probe):
 
 def main():
     folder=ROOT/'logs/mods-probe';folder.mkdir(parents=True,exist_ok=True)
-    (folder/'mmx2-mods.ini').write_text('[Mods]\nAdaptiveWidescreen=0\nWidth=-1\nInterpolation=0\n')
+    (folder/'mmx2-mods.ini').write_text('[Mods]\nAdaptiveWidescreen=0\nWidth=-1\n')
     prefix='size:1280x800;wait:12;'
     mods='click:1200,48;wait:12;'
     play='click:1150,740;wait:20'
     scripts=[
-        ('enabled',prefix+'shot:dashboard.png;'+mods+'shot:disabled.png;click:64,304;wait:5;click:750,424;wait:5;shot:aspects.png;click:670,553;wait:5;click:410,466;wait:5;shot:enabled-32.png;'+play,1,512,1,None),
-        ('remembered',prefix+mods+'shot:remembered.png;'+play,1,512,1,None),
+        ('enabled',prefix+'shot:dashboard.png;'+mods+'shot:disabled.png;click:64,304;wait:5;click:750,424;wait:5;shot:aspects.png;click:670,553;wait:5;shot:enabled-32.png;'+play,1,512,None),
+        ('remembered',prefix+mods+'shot:remembered.png;'+play,1,512,None),
         # Even an explicit launch preset must yield to an unchecked UI checkbox.
-        ('disabled',prefix+mods+'click:64,304;wait:5;shot:unchecked.png;'+play,0,160,0,'32:9'),
-        ('disabled_remembered',prefix+mods+'shot:unchecked-remembered.png;'+play,0,160,0,None),
+        ('disabled',prefix+mods+'click:64,304;wait:5;shot:unchecked.png;'+play,0,160,'32:9'),
+        ('disabled_remembered',prefix+mods+'shot:unchecked-remembered.png;'+play,0,160,None),
     ]
     results={}
-    for name,script,enabled,width,interpolation,seed in scripts:
+    for name,script,enabled,width,seed in scripts:
         p=LauncherProbe(script,seed)
         try:
             state=p.command('mmx2_mod_state');results[name]=state
-            assert (state['enabled'],state['width'],state['interpolation'])==(enabled,width,interpolation),state
+            assert (state['enabled'],state['width'])==(enabled,width),state
             saved=configparser.ConfigParser();saved.read(folder/'mmx2-mods.ini')
             assert saved['Mods'].getint('AdaptiveWidescreen')==enabled
             assert saved['Mods'].getint('Width')==512
-            assert saved['Mods'].getint('Interpolation')==1
         finally:p.close()
     for name in ('dashboard','disabled','aspects','enabled-32','remembered','unchecked','unchecked-remembered'):
         data=(folder/(name+'.png')).read_bytes()

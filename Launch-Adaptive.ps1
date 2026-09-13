@@ -14,13 +14,16 @@ try {
     $env:PATH="$toolRoot;C:\Windows\System32;C:\Windows;$originalPath"
     Push-Location -LiteralPath $gameRoot
     if($Build) {
-        & "$toolRoot\cmake.exe" -G Ninja -S $engineRoot -B "$engineRoot/build" "-DCMAKE_C_COMPILER=$toolRoot/gcc.exe" "-DCMAKE_CXX_COMPILER=$toolRoot/g++.exe" "-DCMAKE_MAKE_PROGRAM=$toolRoot/ninja.exe" -DGBRECOMP_RECOMP_UI=OFF
+        if(!(Test-Path -LiteralPath "$gameRoot/recomp-ui/src/recomp_launcher.h")) {
+            throw 'Initialize the pinned UI first: git submodule update --init recomp-ui'
+        }
+        & "$toolRoot\cmake.exe" -G Ninja -S $engineRoot -B "$engineRoot/build" "-DCMAKE_C_COMPILER=$toolRoot/gcc.exe" "-DCMAKE_CXX_COMPILER=$toolRoot/g++.exe" "-DCMAKE_MAKE_PROGRAM=$toolRoot/ninja.exe" -DGBRECOMP_RECOMP_UI=ON "-DRECOMP_UI_ROOT=$gameRoot/recomp-ui"
         if($LASTEXITCODE){throw 'Engine configuration failed'}
         & "$toolRoot\ninja.exe" -C "$engineRoot/build" gbrecomp
         if($LASTEXITCODE){throw 'Recompiler build failed'}
         & "$engineRoot/build/bin/gbrecomp.exe" --config megaman_xtreme2.toml
         if($LASTEXITCODE){throw 'Generation failed'}
-        & "$toolRoot\cmake.exe" -G Ninja -S generated_adaptive -B generated_adaptive/build "-DCMAKE_C_COMPILER=$toolRoot/gcc.exe" "-DCMAKE_CXX_COMPILER=$toolRoot/g++.exe" "-DCMAKE_MAKE_PROGRAM=$toolRoot/ninja.exe" -DGBRECOMP_RECOMP_UI=OFF "-DRECOMP_UI_ROOT=$gameRoot/recomp-ui"
+        & "$toolRoot\cmake.exe" -G Ninja -S generated_adaptive -B generated_adaptive/build "-DCMAKE_C_COMPILER=$toolRoot/gcc.exe" "-DCMAKE_CXX_COMPILER=$toolRoot/g++.exe" "-DCMAKE_MAKE_PROGRAM=$toolRoot/ninja.exe" -DGBRECOMP_RECOMP_UI=ON "-DRECOMP_UI_ROOT=$gameRoot/recomp-ui"
         if($LASTEXITCODE){throw 'Game configuration failed'}
         & "$toolRoot\ninja.exe" -C generated_adaptive/build
         if($LASTEXITCODE){throw 'Game build failed'}

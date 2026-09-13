@@ -30,8 +30,10 @@ The paired runtime implementation is commit `3b060b5` on the engine branch.
 
 `-Build` builds the recompiler, regenerates C from the ROM/config, and builds the
 game with CMake/Ninja. The output is `generated_adaptive/build/Megaman_Xtreme_2.exe`.
-This experiment uses the existing SDL/ImGui overlay; the separate shared launcher
-is disabled because the available recomp-ui checkout has an incompatible API.
+Interactive runs open the recomp-ui launcher. Initialize its existing pinned
+submodule before a fresh build: `git submodule update --init recomp-ui`.
+The pin (`44f549c`) is compatible with this engine's vendored ImGui; using an
+unrelated newer UI checkout may fail to build. Automated probes bypass the launcher.
 
 Fit follows the actual window aspect when resized or made fullscreen. Presets
 are also available in the Esc overlay under **Adaptive widescreen**. The game

@@ -8,7 +8,11 @@
 !/dispatch_misses.toml
 !/mmx2_adaptive.c
 !/mmx2_adaptive.h
-!/adaptive_ui.cpp
+!/mmx2_mods.c
+!/mmx2_mods.h
+!/recomp/
+!/recomp/launcher/
+!/recomp/launcher/boxart.tga
 !/Launch-Adaptive.ps1
 !/mmx2_map.h
 !/game_build.cmake

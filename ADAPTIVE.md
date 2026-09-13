@@ -19,7 +19,8 @@ Keep these directories beside each other. Supply the US ROM at
 the MSYS2 MinGW64 toolchain at `C:\msys64\mingw64\bin` and calls its executables
 directly, avoiding the devkitPro PATH collision.
 
-The paired runtime implementation is commit `3b060b5` on the engine branch.
+The paired runtime branch includes the adaptive renderer and the launcher Mods
+provider seam; use the current tip of both experiment branches together.
 
 ```powershell
 ./Launch-Adaptive.ps1 -Build -Aspect fit
@@ -32,11 +33,17 @@ The paired runtime implementation is commit `3b060b5` on the engine branch.
 game with CMake/Ninja. The output is `generated_adaptive/build/Megaman_Xtreme_2.exe`.
 Interactive runs open the recomp-ui launcher. Initialize its existing pinned
 submodule before a fresh build: `git submodule update --init recomp-ui`.
-The pin (`44f549c`) is compatible with this engine's vendored ImGui; using an
-unrelated newer UI checkout may fail to build. Automated probes bypass the launcher.
+The UI pin is `7eb1361`, based on Super Metroid's `76392fb` integration with a
+GLES screenshot fix. The build uses that UI's ImGui and enables
+`RECOMP_UI_ENABLE_MODS`. The game box art is tracked under `recomp/launcher/`.
 
-Fit follows the actual window aspect when resized or made fullscreen. Presets
-are also available in the Esc overlay under **Adaptive widescreen**. The game
+Open **Mods → Adaptive widescreen** and tick its checkbox. Choose **Fit to
+window**, **16:9**, **21:9**, or **32:9**; **Smooth motion (experimental)** enables
+interpolation. Pressing Play saves these choices to `mmx2-mods.ini` beside the
+executable. The mod is disabled by default. Explicit launcher command-line or
+environment presets seed the controls, and edits made in Mods take precedence.
+
+Fit follows the actual window aspect when resized or made fullscreen. The game
 pixel height remains 144; 16:9 is 256 pixels wide, 21:9 is 336, and 32:9 is 512.
 Fit supports widths from 160 to 4096 game pixels. Taller windows retain native
 width with letterboxing. Display resolution is independent of these game pixels.
@@ -83,6 +90,10 @@ presentations/second while simulation stayed near 60; this is not a guaranteed
 120 FPS mode. Interpolation adds a small visual delay and remains experimental.
 
 ## Validation
+
+The current build is awaiting the owner's manual playtest signoff. Automated
+checks have stopped at the owner's request. The checks below document existing
+coverage and are not a prerequisite for that signoff.
 
 Run from the game worktree after building (Python 3, Windows):
 

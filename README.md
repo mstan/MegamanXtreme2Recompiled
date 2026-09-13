@@ -115,8 +115,9 @@ The US ROM (CRC32 `8FEDB6D8`) is required and is not included.
 ./Launch-Adaptive.ps1 -Aspect fit -Interpolate
 ```
 
-Fit follows the window aspect. Presets and interpolation are also available in
-the Esc overlay. Use `-Aspect off` for native output. Generated code now lives
+Fit follows the window aspect. Enable the checkbox in recomp-ui's **Mods →
+Adaptive widescreen**, then choose an aspect and optional smooth motion. Play
+saves the settings; unticking the mod restores native output. Generated code now lives
 under `generated_adaptive/`; the old widescreen config was removed.
 
 ---
@@ -152,7 +153,8 @@ forward, plus deeper sites harvested from fuller playthroughs through 2026-07-17
 |---|---|
 | `megaman_xtreme2.toml` | Recompiler config: ROM path/CRC, output, options |
 | `mmx2_adaptive.c`, `mmx2_map.h` | Custom world renderer, actor capture and adaptive game hooks |
-| `adaptive_ui.cpp`, `game_build.cmake` | View controls and generated-project source integration |
+| `mmx2_mods.c`, `mmx2_mods.h`, `game_build.cmake` | Launcher mod controls, persistence and source integration |
+| `recomp/launcher/boxart.tga` | Xtreme 2 launcher box art |
 | `Launch-Adaptive.ps1`, `tools/` | Build/run launcher and isolated regression probes |
 | `ADAPTIVE.md` | Experiment setup, implementation and validation |
 | `extras.c` | Game identity and custom-renderer registration |

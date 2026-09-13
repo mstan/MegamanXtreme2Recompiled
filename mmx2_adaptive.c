@@ -1,4 +1,5 @@
 #include "mmx2_adaptive.h"
+#include "mmx2_mods.h"
 #include "gb_custom_view.h"
 #include "gbrt.h"
 #include "ppu.h"
@@ -329,20 +330,19 @@ void mmx2_adaptive_init(GBContext *ctx) {
     gb_custom_render=NULL;gb_custom_snapshot=NULL;gb_custom_reset=NULL;
     gb_custom_read_tap=NULL;gb_custom_read_override=NULL;gbrt_imm_override_hook=NULL;
     gb_custom_requested_width=0;gb_custom_width=160;gb_custom_interpolation=0;
-    const char *aspect=getenv("MMX2_WIDESCREEN");
-    if(aspect && !strcmp(aspect,"off"))return;
-    gb_custom_requested_width=-1;
-    if(aspect && !strcmp(aspect,"16:9"))gb_custom_requested_width=256;
-    else if(aspect && !strcmp(aspect,"21:9"))gb_custom_requested_width=336;
-    else if(aspect && !strcmp(aspect,"32:9"))gb_custom_requested_width=512;
-    else if(aspect && atoi(aspect)>=160)gb_custom_requested_width=atoi(aspect);
+    const MMX2ModSettings *mods=mmx2_mod_settings();
+    if(!mods->widescreen)return;
+    gb_custom_requested_width=mods->width;
     gb_custom_render=render;gb_custom_snapshot=snapshot;gb_custom_read_tap=capture;
     gb_custom_reset=reset;
-    gb_custom_interpolation=getenv("MMX2_INTERPOLATE")&&atoi(getenv("MMX2_INTERPOLATE"))!=0;
+    gb_custom_interpolation=mods->interpolation;
     gb_custom_read_override=read_override;gbrt_imm_override_hook=draw_bound;
     fprintf(stderr,"[ADAPTIVE] custom renderer installed, width=%d\n",gb_custom_requested_width);
 }
 int mmx2_adaptive_debug(const char *cmd,int id,const char *json) {
+    if(!strcmp(cmd,"mmx2_mod_state")) {
+        gb_debug_server_send_fmt("{\"id\":%d,\"enabled\":%d,\"width\":%d,\"interpolation\":%d}",id,gb_custom_render!=NULL,gb_custom_width,gb_custom_interpolation);return 1;
+    }
     if(!strcmp(cmd,"mmx2_buttons")) {
         const char *p=strstr(json,"\"buttons\"");unsigned mask=0;
         if(p&&(p=strchr(p,':')))mask=(unsigned)atoi(p+1);

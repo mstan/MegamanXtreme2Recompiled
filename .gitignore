@@ -6,7 +6,16 @@
 !/README.md
 !/megaman_xtreme2.toml
 !/dispatch_misses.toml
-!/megaman_xtreme2_ws.toml
+!/mmx2_adaptive.c
+!/mmx2_adaptive.h
+!/adaptive_ui.cpp
+!/Launch-Adaptive.ps1
+!/mmx2_map.h
+!/game_build.cmake
+!/tools/
+!/tools/*.py
+!/tools/*.ps1
+!/ADAPTIVE.md
 !/extras.c
 !/.gitmodules
 !/gb-recompiled

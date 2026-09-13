@@ -1,0 +1,136 @@
+# Adaptive widescreen experiment
+
+This branch replaces the old MMX2 16:9 margin renderer and `megaman_xtreme2_ws.toml`.
+The game now has a world-coordinate compositor with a resizable view, shared
+camera/activation bounds, sprite capture before native OAM clipping, and separate
+HUD and dialogue anchors. The hardware PPU remains 160x144.
+
+## Run
+
+The two local worktrees belong together:
+
+| Checkout | Branch |
+|---|---|
+| `_wt-mmx2-adaptive` | `experiment/mmx2-adaptive-widescreen` |
+| `_wt-mmx2-adaptive-engine` | `experiment/mmx2-adaptive-runtime` |
+
+Keep these directories beside each other. Supply the US ROM at
+`roms/Megaman Xtreme 2 (U) [C][!].gbc` (CRC32 `8FEDB6D8`). The launcher expects
+the MSYS2 MinGW64 toolchain at `C:\msys64\mingw64\bin` and calls its executables
+directly, avoiding the devkitPro PATH collision.
+
+The paired runtime implementation is commit `3b060b5` on the engine branch.
+
+```powershell
+./Launch-Adaptive.ps1 -Build -Aspect fit
+./Launch-Adaptive.ps1 -Aspect '32:9'
+./Launch-Adaptive.ps1 -Aspect fit -Interpolate
+./Launch-Adaptive.ps1 -Aspect off
+```
+
+`-Build` builds the recompiler, regenerates C from the ROM/config, and builds the
+game with CMake/Ninja. The output is `generated_adaptive/build/Megaman_Xtreme_2.exe`.
+This experiment uses the existing SDL/ImGui overlay; the separate shared launcher
+is disabled because the available recomp-ui checkout has an incompatible API.
+
+Fit follows the actual window aspect when resized or made fullscreen. Presets
+are also available in the Esc overlay under **Adaptive widescreen**. The game
+pixel height remains 144; 16:9 is 256 pixels wide, 21:9 is 336, and 32:9 is 512.
+Fit supports widths from 160 to 4096 game pixels. Taller windows retain native
+width with letterboxing. Display resolution is independent of these game pixels.
+
+Environment alternatives: `MMX2_WIDESCREEN=fit`, `16:9`, `21:9`, `32:9`, `off`,
+or an integer game-pixel width; `MMX2_INTERPOLATE=1` enables interpolation.
+The old `GBCRECOMP_VIEW_WIDTH` control is retired for this game branch.
+
+## Rendering and game behavior
+
+* Terrain comes from the game's current ROM/WRAM map pages, including writable
+  metatiles, rather than the native 256-pixel VRAM scrolling ring. Tiles,
+  attributes, palettes, flips, and background/object priority are retained.
+* Camera origin is centered where space permits and clamped to the current
+  area's native camera limits plus the native screen width. Areas narrower than
+  the requested view are centered with black padding. Sprites are clipped at
+  those same area bounds, avoiding views into adjacent unauthored space.
+* Enemy activation rectangles expand to the visible range. The previous scan's
+  expanded rectangle is tracked separately so standing still does not repeatedly
+  activate an entry. Native defeated/retired status and allocation logic remain
+  in charge. Enemy and projectile horizontal culling and sprite draw guards use
+  the same anchored view. Vertical logic is unchanged.
+* Player and ordinary actor metasprites are captured before native clipping,
+  coordinate wrapping, and OAM capacity checks. The compositor supports 1024
+  captured sprite pieces. Native actor allocation limits still apply; extremely
+  wide views can exhaust a game's finite actor pool.
+* The bottom 16-pixel HUD splits at its actual group boundary: health at the
+  left, lives/character information at the right. Dialogue stays centered as a
+  complete native window. Non-map screens fall back to centered native output.
+  A sample of native scrolling-map tiles and attributes must agree with the
+  world map; this rejects pause screens that reuse stage metadata with font VRAM.
+
+## Optional interpolation
+
+Interpolation is off by default. It interpolates captured actor positions and
+the camera between guest snapshots, including the game's slower actor update
+cadence. Teleports and stale identities snap. Tiles, animation frames, HUD,
+collision, input, CPU cycles, and audio remain on their original clocks.
+
+The host attempts one extra presentation halfway through each original frame,
+for a ceiling near 119.45 presentations/second. Audio recovery and missed
+deadlines skip midpoints. The local live-window probe observed about 93
+presentations/second while simulation stayed near 60; this is not a guaranteed
+120 FPS mode. Interpolation adds a small visual delay and remains experimental.
+
+## Validation
+
+Run from the game worktree after building (Python 3, Windows):
+
+```powershell
+python tools/probe_adaptive.py
+python tools/probe_fit.py
+python tools/probe_gameplay.py
+python tools/probe_motion.py
+```
+
+The first probe creates the state fixture needed by the other three. Each uses
+its own executable copy, save directory and TCP port under `logs/`; existing
+game saves are not used. No ROM or save-state fixture is committed.
+
+Coverage includes native width, 16:9, 21:9, 32:9, 768 and 1024 pixels, balanced
+padding when a view exceeds area width, early enemy activation, native control
+scrolling into the next intro section, room-limit changes, dialogue, and live
+client resizing through 1800x400. Save/load replay compares RAM and pixels.
+Interpolation compares 4 KB of guest WRAM after the same input replay, verifies
+three distinct presentation phases without advancing guest state, and measures
+guest versus presentation cadence. Reports and captures are written to `logs/`.
+Native mode also matched the original pre-experiment executable byte-for-byte
+at frames 300, 4400 and 4550 of the same input route. Pause/unpause and the
+160-pixel locked doorway area were visually checked at 32:9.
+
+This is an experiment for playtesting, not a completed all-stage compatibility
+pass. Every boss, stage-specific raster effect, weapon and mid-room transition
+has not been exercised. Very wide views intentionally change when enemies begin
+acting, and finite native actor pools can limit populated range.
+
+## Verified ROM bindings and references
+
+Bindings apply only to the supported US ROM:
+
+| Consumer/state | Purpose |
+|---|---|
+| `00:0AB1`, `00:0B4D`, bank-5 `DA00` | Expanded map and metatile lookup |
+| `CA08`, `CA05`, `CABA` | Camera X/Y and map bank |
+| `01:446A`, `01:44B5`, `CA40`, `CA0D` | Native upper/lower camera clamps |
+| `3D:44D1`, `3D:468E` | Current and previous enemy activation rectangles |
+| `00:34D6`, `00:3526`, `00:3566`, `00:278C` | Actor/projectile cull decisions |
+| `00:35E9`, `35ED`, `35F1`, `35F4` | Four generated immediate draw-bound hooks |
+| `00:1323`, `00:1396`, `00:1C2E` | Player/alternate/ordinary actor emitters |
+
+Read taps preserve original ROM control flow and cycle accounting. Immediate
+hooks also work in interpreter fallback. Host inspection reads memory directly
+and never advances the emulated bus. Snapshot/capture state is rebuilt after
+save-state load; the native save-state format is unchanged.
+
+Local references reviewed: `nesrecomp/_wt-kirby-custom-widescreen` and
+`nesrecomp/_wt-smb-custom-widescreen`, particularly their world-coordinate
+renderers, actor capture, bounded camera and activation designs. Their engine
+code was not transplanted. F-Zero was unnecessary for this tile/metasprite path.

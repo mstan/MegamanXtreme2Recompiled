@@ -2,14 +2,32 @@
 
 [rom]
 path = "roms/Megaman Xtreme 2 (U) [C][!].gbc"
-output_dir = "generated"
-runtime_dir = "../gb-recompiled/runtime"
+output_dir = "generated_adaptive"
+runtime_dir = "../../_wt-mmx2-adaptive-engine/runtime"
 valid_crcs = [0x8FEDB6D8]
 output_prefix = "Megaman_Xtreme_2"
 
 [options]
 aggressive_scan = true
 emit_comments = true
+
+# 00:35D1 stores true screen X before these draw-window comparisons.
+[[imm_override]]
+bank = 0
+addr = 0x35E9
+note = "adaptive sprite draw left bias, low byte"
+[[imm_override]]
+bank = 0
+addr = 0x35ED
+note = "adaptive sprite draw left bias, high byte"
+[[imm_override]]
+bank = 0
+addr = 0x35F1
+note = "adaptive sprite draw width, low byte"
+[[imm_override]]
+bank = 0
+addr = 0x35F4
+note = "adaptive sprite draw width, high byte"
 # Runtime-harvested seeds live in the sibling dispatch_misses.toml (Tier-0
 # manifest), auto-ingested as entry-point seeds — no trace_file needed. Each is
 # a confirmed-real (zero-FP) function entry that fell through to the interpreter

@@ -16,6 +16,7 @@ static const char *const aspects[] = {"Fit", "16:9", "21:9", "32:9"};
 static const int widths[] = {-1, 256, 336, 512};
 #define PACKAGE "mmx2-adaptive-widescreen"
 #define FEATURE "adaptive-widescreen"
+#define MOD_NAME "Adaptive widescreen (Experimental)"
 #define COPY(field, text) snprintf(field, sizeof(field), "%s", text)
 
 static int valid_width(int width) { return width == -1 || (width >= 160 && width <= 4096); }
@@ -65,9 +66,9 @@ static int package_get(void *ctx, int index, RecompLauncherCModPackage *out) {
     (void)ctx;
     if (!out || index != 0) return 0;
     memset(out, 0, sizeof(*out));
-    COPY(out->id, PACKAGE); COPY(out->name, "Adaptive widescreen"); COPY(out->version, "1");
+    COPY(out->id, PACKAGE); COPY(out->name, MOD_NAME); COPY(out->version, "1");
     COPY(out->author, "Mega Man Xtreme 2 Recomp contributors");
-    COPY(out->description, "Expand the world view, enemy range and HUD to your window.");
+    COPY(out->description, "Experimental mod: expand the world view, enemy range and HUD to your window.");
     out->enabled = settings.widescreen;
     return 1;
 }
@@ -76,10 +77,10 @@ static int feature_get(void *ctx, int index, RecompLauncherCModFeature *out) {
     if (!out || index != 0) return 0;
     memset(out, 0, sizeof(*out));
     COPY(out->id, FEATURE); COPY(out->package_id, PACKAGE);
-    COPY(out->package_name, "Adaptive widescreen"); COPY(out->package_version, "1");
-    COPY(out->name, "Adaptive widescreen"); COPY(out->group, "Presentation");
+    COPY(out->package_name, MOD_NAME); COPY(out->package_version, "1");
+    COPY(out->name, MOD_NAME); COPY(out->group, "Presentation");
     COPY(out->author, "Mega Man Xtreme 2 Recomp contributors");
-    COPY(out->description, "Render a wider world with adaptive enemy spawning, bounded cameras and HUD anchoring.");
+    COPY(out->description, "Experimental mod: render a wider world with adaptive enemy spawning, bounded cameras and HUD anchoring.");
     COPY(out->status, settings.widescreen ? "Enabled" : "Disabled");
     out->enabled = settings.widescreen; out->option_count = 1;
     return 1;

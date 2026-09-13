@@ -1,26 +1,21 @@
 # Adaptive widescreen experiment
 
-This branch replaces the old MMX2 16:9 margin renderer and `megaman_xtreme2_ws.toml`.
+This experimental mod replaces the old MMX2 16:9 margin renderer and `megaman_xtreme2_ws.toml`.
 The game now has a world-coordinate compositor with a resizable view, shared
 camera/activation bounds, sprite capture before native OAM clipping, and separate
 HUD and dialogue anchors. The hardware PPU remains 160x144.
 
 ## Run
 
-The two local worktrees belong together:
-
-| Checkout | Branch |
-|---|---|
-| `_wt-mmx2-adaptive` | `experiment/mmx2-adaptive-widescreen` |
-| `_wt-mmx2-adaptive-engine` | `experiment/mmx2-adaptive-runtime` |
-
-Keep these directories beside each other. Supply the US ROM at
+Builds use the repository's pinned `gb-recompiled` and `recomp-ui` dependencies.
+Initialize them with `git submodule update --init gb-recompiled recomp-ui`.
+Supply the US ROM at
 `roms/Megaman Xtreme 2 (U) [C][!].gbc` (CRC32 `8FEDB6D8`). The launcher expects
 the MSYS2 MinGW64 toolchain at `C:\msys64\mingw64\bin` and calls its executables
 directly, avoiding the devkitPro PATH collision.
 
-The paired runtime branch includes the adaptive renderer and the launcher Mods
-provider seam; use the current tip of both experiment branches together.
+The engine pin includes the adaptive renderer and launcher Mods provider seam.
+The original experiment worktrees are retained, but builds do not require them.
 
 ```powershell
 ./Launch-Adaptive.ps1 -Build -Aspect fit
@@ -30,13 +25,11 @@ provider seam; use the current tip of both experiment branches together.
 
 `-Build` builds the recompiler, regenerates C from the ROM/config, and builds the
 game with CMake/Ninja. The output is `generated_adaptive/build/Megaman_Xtreme_2.exe`.
-Interactive runs open the recomp-ui launcher. Initialize its existing pinned
-submodule before a fresh build: `git submodule update --init recomp-ui`.
-The UI pin is `7eb1361`, based on Super Metroid's `76392fb` integration with a
-GLES screenshot fix. The build uses that UI's ImGui and enables
+Interactive runs open the recomp-ui launcher. The pinned UI includes the merged
+GLES screenshot fix (`7eb1361`). The build uses that UI's ImGui and enables
 `RECOMP_UI_ENABLE_MODS`. The game box art is tracked under `recomp/launcher/`.
 
-Open **Mods → Adaptive widescreen** and tick its checkbox. Choose **Fit to
+Open **Mods → Adaptive widescreen (Experimental)** and tick its checkbox. Choose **Fit to
 window**, **16:9**, **21:9**, or **32:9**.
 Pressing Play saves these choices to `mmx2-mods.ini` beside the
 executable. The mod is disabled by default. Explicit launcher command-line or

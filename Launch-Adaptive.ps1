@@ -4,7 +4,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $gameRoot=$PSScriptRoot
-$engineRoot=Join-Path (Split-Path $gameRoot -Parent) '_wt-mmx2-adaptive-engine'
+$engineRoot=Join-Path $gameRoot 'gb-recompiled'
 $toolRoot='C:\msys64\mingw64\bin'
 $originalPath=$env:PATH
 $originalAspect=$env:MMX2_WIDESCREEN
@@ -12,6 +12,9 @@ try {
     $env:PATH="$toolRoot;C:\Windows\System32;C:\Windows;$originalPath"
     Push-Location -LiteralPath $gameRoot
     if($Build) {
+        if(!(Test-Path -LiteralPath "$engineRoot/runtime/include/gb_custom_view.h")) {
+            throw 'Initialize the pinned engine first: git submodule update --init gb-recompiled'
+        }
         if(!(Test-Path -LiteralPath "$gameRoot/recomp-ui/src/recomp_launcher.h")) {
             throw 'Initialize the pinned UI first: git submodule update --init recomp-ui'
         }

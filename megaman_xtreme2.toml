@@ -3,7 +3,7 @@
 [rom]
 path = "roms/Megaman Xtreme 2 (U) [C][!].gbc"
 output_dir = "generated_adaptive"
-runtime_dir = "../../_wt-mmx2-adaptive-engine/runtime"
+runtime_dir = "../gb-recompiled/runtime"
 valid_crcs = [0x8FEDB6D8]
 output_prefix = "Megaman_Xtreme_2"
 

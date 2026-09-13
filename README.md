@@ -98,13 +98,13 @@ is now the built-in, engine-wide harvester.)
 
 ---
 
-## Build & run this branch
+## Build & run
 
-This worktree replaces the old 16:9 path with adaptive widescreen, including
+The experimental adaptive widescreen mod replaces the old 16:9 path, including
 32:9, enemy activation/culling across the view, bounded camera movement, and
 HUD/dialogue anchoring. Presentation follows the original game cadence.
 
-See [ADAPTIVE.md](ADAPTIVE.md) for the paired engine branch, build requirements,
+See [ADAPTIVE.md](ADAPTIVE.md) for the pinned dependencies, build requirements,
 architecture, verified ROM bindings, validation and current playtesting limits.
 The US ROM (CRC32 `8FEDB6D8`) is required and is not included.
 
@@ -114,7 +114,7 @@ The US ROM (CRC32 `8FEDB6D8`) is required and is not included.
 ```
 
 Fit follows the window aspect. Enable the checkbox in recomp-ui's **Mods →
-Adaptive widescreen**, then choose an aspect. Play
+Adaptive widescreen (Experimental)**, then choose an aspect. Play
 saves the settings; unticking the mod restores native output. Generated code now lives
 under `generated_adaptive/`; the old widescreen config was removed.
 

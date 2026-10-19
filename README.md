@@ -1,5 +1,14 @@
 # Mega Man Xtreme 2 — Adaptive widescreen experiment
 
+Windows release ZIPs include runtime DLLs and launcher assets. Supply the
+supported US ROM and original 2304-byte CGB BIOS; neither is distributed.
+The Android ARM64 APK imports these files once through its setup screen and
+prefills the shared launcher. Its Mods page selects widescreen. The **Touch
+controls** toggle reveals an on-screen pad and Rewind; gamepads also work.
+Android device gameplay validation was waived for this release.
+
+Android source builds use [the shared host instructions](gb-recompiled/platform/android/README.md).
+
 A static recompilation of **Mega Man Xtreme 2** (Game Boy Color) to native code,
 built on the [`gb-recompiled`](https://github.com/mstan/gbrecompiled) engine
 (SM83 machine code → C → native binary).

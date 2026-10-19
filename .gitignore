@@ -4,6 +4,11 @@
 
 !/.gitignore
 !/README.md
+!/VERSION
+!/android/
+!/android/build.gradle
+!/android/settings.gradle
+!/android/gradle.properties
 !/megaman_xtreme2.toml
 !/dispatch_misses.toml
 !/mmx2_adaptive.c

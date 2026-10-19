@@ -4,11 +4,20 @@ A static recompilation of **Mega Man Xtreme 2** (Game Boy Color) to native code,
 built on the [`gb-recompiled`](https://github.com/mstan/gbrecompiled) engine
 (SM83 machine code → C → native binary).
 
-> **Status: partially statically recompiled and running.** The game boots and runs
-> its main loop as native code, but it is **not yet 100% static** — a built-in SM83
-> **interpreter still handles the code the static analyzer hasn't covered** (and code
-> that fundamentally cannot be statically recompiled). This README documents exactly
-> where we are and the loop we use to push coverage further.
+> **Current validation:** the adaptive build passes 6,500-frame strict routes at
+> 16:9 and 32:9 with native CGB BIOS startup and zero interpreter execution.
+> These routes cover gameplay, pause/resume, save restoration and rb-engine rewind;
+> they do not establish coverage of every stage or a complete playthrough.
+
+The default build now needs private `dmg_boot.bin` (256 bytes) and
+`cgb_boot.bin` (2304 bytes) under `gb-recompiled/boot_roms/`, or an explicit
+`GBRECOMP_BIOS_DIR` CMake path. Initialize nested dependencies with
+`git submodule update --init --recursive gb-recompiled recomp-ui`.
+Select the matching CGB BIOS in **Settings → System** before PLAY. Firmware is
+verified against the native BIOS body and is not distributed with the game.
+Hold **R** to rewind. New file states and rewind restore the adaptive camera,
+actor captures and spawn edges together with guest state; old version-1 states
+are incompatible.
 
 This repo is intentionally **lean**: it holds only the things that *define* this
 port — the recompiler config and the harvested seed list — plus the docs and tooling
@@ -17,7 +26,7 @@ vendored here (see [Dependencies](#dependencies) and [What's in this repo](#what
 
 ---
 
-## TL;DR — where we are
+## Historical coverage sweep
 
 | Metric | Value |
 |---|---|
@@ -52,12 +61,12 @@ such fallback. Two distinct causes:
    discovery relies purely on heuristics + recursive descent and misses indirect /
    bank-switched / table-driven targets. **These are recoverable** — that's what the
    harvest loop does.
-2. **Code that doesn't exist statically.** The game copies a tiny routine into HRAM
-   at runtime (the OAM-DMA-wait loop — the CPU can only touch HRAM during DMA). It
-   isn't in the ROM as code, so it *cannot* be statically recompiled. The runtime
-   handles this class with hand-written native **stubs**
-   (`gbrt_try_execute_hram_stub` / `_ram_stub` / `_highmem_stub` in `runtime/src/gbrt.c`).
-   MMX2's variant isn't matched by the current stub patterns yet — see below.
+2. **Copied RAM code.** The game copies its DMA helper from ROM into HRAM.
+   The current finder proves that copy and compiles its ROM source as a checked
+   native RAM body, including the `0xFF87` resume point. Unrecognized or changed
+   RAM images still enter the accounted interpreter. Historical hand-written
+   shortcuts remain a developer RAM-HLE build choice; the default executes the
+   checked native body or actual guest instructions.
 
 ---
 
@@ -125,15 +134,10 @@ under `generated_adaptive/`; the old widescreen config was removed.
 1. **Keep ROM fallback coverage converged.** The current native and widescreen
    smoke tests report zero ROM-resident fallbacks. Continue harvesting longer
    representative playthroughs if a new bank/address appears.
-2. **Close the HRAM `0xFF87` fallback** — the dominant remaining one. It's the
-   runtime-copied OAM-DMA-wait loop, so it's not a missing ROM function. Two options:
-   - *Quick:* capture MMX2's actual HRAM bytes (Ghidra / debug-server dump — do **not**
-     guess) and add the pattern to `gbrt_try_execute_hram_stub`.
-   - *Complete (preferred):* detect the ROM→HRAM copy at init, recompile the ROM
-     **source** of the routine, and alias the HRAM entry to that native function. This
-     makes any runtime-relocated routine truly static, for every game — not per-pattern.
-     Either way the native replacement must reproduce **cycle timing** (the PPU/DMA
-     state machines are cycle-driven).
+2. **Preserve copied-code and DMA timing coverage.** The native `0xFF87` resume
+   now works across caller banks. Keep the engine's normal/double-speed fixtures
+   with WRAM stack reads around DMA completion; an HRAM-only stack test misses
+   the blocked-bus return bug.
 3. **Broaden widescreen live-play validation** across enemy/projectile entry,
    boss rooms, stage transitions, and savestate restore before enabling it in a
    release build.

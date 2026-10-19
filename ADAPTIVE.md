@@ -8,7 +8,7 @@ HUD and dialogue anchors. The hardware PPU remains 160x144.
 ## Run
 
 Builds use the repository's pinned `gb-recompiled` and `recomp-ui` dependencies.
-Initialize them with `git submodule update --init gb-recompiled recomp-ui`.
+Initialize them with `git submodule update --init --recursive gb-recompiled recomp-ui`.
 Supply the US ROM at
 `roms/Megaman Xtreme 2 (U) [C][!].gbc` (CRC32 `8FEDB6D8`). The launcher expects
 the MSYS2 MinGW64 toolchain at `C:\msys64\mingw64\bin` and calls its executables

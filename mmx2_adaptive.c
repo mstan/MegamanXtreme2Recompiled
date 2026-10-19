@@ -1,6 +1,7 @@
 #include "mmx2_adaptive.h"
 #include "mmx2_mods.h"
 #include "gb_custom_view.h"
+#include "gb_snapshot.h"
 #include "gbrt.h"
 #include "ppu.h"
 #include "debug_server.h"
@@ -11,7 +12,7 @@
 
 #define MAX_SPRITES 1024
 typedef struct { int x,y; uint8_t tile,attr; } Sprite;
-static struct {
+typedef struct {
     GBContext *ctx;
     int valid, bank, cx, cy, left, frame, count, build_count;
     int bound_left,bound_right,spawn_left,spawn_right,previous_left,previous_right;
@@ -20,7 +21,43 @@ static struct {
     Sprite sprite[MAX_SPRITES], build[MAX_SPRITES];
     uint8_t owned[40], build_owned[40], oam[160];
     uint8_t opaque[GB_CUSTOM_FRAME_SIZE], priority[GB_CUSTOM_FRAME_SIZE];
-} s;
+} Mmx2AdaptiveState;
+static Mmx2AdaptiveState s;
+
+/* Actor captures and the previous spawn rectangle affect the next guest
+ * frame. Keep them in the same snapshot as guest RAM, without the context
+ * pointer, rendering scratch planes or process-lifetime diagnostics. */
+#define MMX2_STATE_OFFSET offsetof(Mmx2AdaptiveState, valid)
+#define MMX2_STATE_BYTES (offsetof(Mmx2AdaptiveState, opaque) - MMX2_STATE_OFFSET)
+static size_t state_size(GBContext *ctx) { (void)ctx; return sizeof(MMX2ModSettings) + MMX2_STATE_BYTES; }
+static bool state_save(GBContext *ctx, void *data, size_t size) {
+    (void)ctx;
+    if (size != state_size(ctx)) return false;
+    memcpy(data, mmx2_mod_settings(), sizeof(MMX2ModSettings));
+    memcpy((uint8_t*)data + sizeof(MMX2ModSettings), (uint8_t*)&s + MMX2_STATE_OFFSET, MMX2_STATE_BYTES);
+    return true;
+}
+static int state_int(const void *data, size_t member) {
+    int value;
+    memcpy(&value, (const uint8_t*)data + sizeof(MMX2ModSettings) + member - MMX2_STATE_OFFSET, sizeof(value));
+    return value;
+}
+static bool state_validate(GBContext *ctx, const void *data, size_t size) {
+    if (size != state_size(ctx) || memcmp(data, mmx2_mod_settings(), sizeof(MMX2ModSettings))) return false;
+    int count = state_int(data, offsetof(Mmx2AdaptiveState, count));
+    int building = state_int(data, offsetof(Mmx2AdaptiveState, build_count));
+    return count >= 0 && count <= MAX_SPRITES && building >= 0 && building <= MAX_SPRITES;
+}
+static void state_restore(GBContext *ctx, const void *data, size_t size) {
+    (void)size;
+    unsigned captures=s.captures, rescues=s.rescues, scans=s.spawn_scans, reads=s.spawn_reads;
+    memcpy((uint8_t*)&s + MMX2_STATE_OFFSET, (const uint8_t*)data + sizeof(MMX2ModSettings), MMX2_STATE_BYTES);
+    s.ctx=ctx;
+    s.captures=captures; s.rescues=rescues; s.spawn_scans=scans; s.spawn_reads=reads;
+}
+static const GBSnapshotExtension snapshot_extension = {
+    "mmx2-adaptive", 1, state_size, state_save, state_validate, state_restore
+};
 
 /* Presentation inspection never goes through the emulated bus or advances time. */
 static uint8_t peek(GBContext *ctx, unsigned a) {
@@ -285,11 +322,13 @@ static void reset(GBContext *ctx) {
 }
 void mmx2_adaptive_init(GBContext *ctx) {
     memset(&s,0,sizeof s);s.ctx=ctx;
+    gb_snapshot_set_extension(NULL);
     gb_custom_render=NULL;gb_custom_snapshot=NULL;gb_custom_reset=NULL;
     gb_custom_read_tap=NULL;gb_custom_read_override=NULL;gbrt_imm_override_hook=NULL;
     gb_custom_requested_width=0;gb_custom_width=160;
     const MMX2ModSettings *mods=mmx2_mod_settings();
     if(!mods->widescreen)return;
+    gb_snapshot_set_extension(&snapshot_extension);
     gb_custom_requested_width=mods->width;
     gb_custom_render=render;gb_custom_snapshot=snapshot;gb_custom_read_tap=capture;
     gb_custom_reset=reset;

@@ -1,5 +1,6 @@
 #include "mmx2_adaptive.h"
 #include "mmx2_mods.h"
+#include "mmx2_camera.h"
 #include "gb_custom_view.h"
 #include "gb_snapshot.h"
 #include "gbrt.h"
@@ -14,7 +15,7 @@
 typedef struct { int x,y; uint8_t tile,attr; } Sprite;
 typedef struct {
     GBContext *ctx;
-    int valid, bank, cx, cy, left, frame, count, build_count;
+    int valid, bank, cx, cy, left, frame, count, build_count, camera_width;
     int bound_left,bound_right,spawn_left,spawn_right,previous_left,previous_right;
     unsigned captures, rescues,spawn_scans,spawn_reads;
     uint8_t vram[0x4000], bg[64], obj[64], lcdc, wx, wy;
@@ -56,7 +57,7 @@ static void state_restore(GBContext *ctx, const void *data, size_t size) {
     s.captures=captures; s.rescues=rescues; s.spawn_scans=scans; s.spawn_reads=reads;
 }
 static const GBSnapshotExtension snapshot_extension = {
-    "mmx2-adaptive", 1, state_size, state_save, state_validate, state_restore
+    "mmx2-adaptive", 2, state_size, state_save, state_validate, state_restore
 };
 
 /* Presentation inspection never goes through the emulated bus or advances time. */
@@ -106,11 +107,8 @@ static uint32_t color(const uint8_t *palette,int i) {
     return 0xff000000u|((c&31)*255/31<<16)|(((c>>5)&31)*255/31<<8)|(((c>>10)&31)*255/31);
 }
 static int view_left(int cx,int width) {
-    int left=cx-(width-160)/2;
-    if(s.bound_right-s.bound_left<=width)return s.bound_left-(width-(s.bound_right-s.bound_left))/2;
-    if(left<s.bound_left)left=s.bound_left;
-    if(left>s.bound_right-width)left=s.bound_right-width;
-    return left;
+    if(s.valid && width==s.camera_width)return s.left+cx-s.cx;
+    return mmx2_camera_target(cx,width,s.bound_left,s.bound_right);
 }
 static uint8_t read_override(GBContext *ctx,uint16_t address,uint8_t value) {
     if(!s.valid||gb_custom_width<=160)return value;
@@ -227,6 +225,7 @@ static int map_matches_native(GBContext *ctx) {
 }
 static void snapshot(GBContext *ctx) {
     GBPPU *p=(GBPPU*)ctx->ppu;
+    MMX2CameraFrame before={s.left,s.cx,s.cy,s.bank,s.camera_width,s.valid};
     s.ctx=ctx;s.frame++;
     s.cx=word(ctx,0xca08);s.cy=word(ctx,0xca05);s.bank=peek(ctx,0xcaba);
     /* 01:446A and 01:44B5 clamp the native camera to CA40 / CA0D. */
@@ -238,6 +237,10 @@ static void snapshot(GBContext *ctx) {
     s.valid=s.bank>0 && s.bank<(int)(ctx->rom_size/0x4000) && !(p->lcdc&LCDC_BG_TILEMAP) && s.bound_right>s.bound_left;
     memcpy(s.vram,ctx->vram,sizeof s.vram);
     if(s.valid&&!map_matches_native(ctx))s.valid=0;
+    MMX2CameraFrame now={0,s.cx,s.cy,s.bank,gb_custom_width,s.valid};
+    int target=mmx2_camera_target(s.cx,now.width,s.bound_left,s.bound_right);
+    s.left=mmx2_camera_advance(before,now,target);
+    s.camera_width=now.width;
     memcpy(s.bg,p->bg_palette_ram,64);memcpy(s.obj,p->obj_palette_ram,64);
     memcpy(s.oam,ctx->oam,160);
     if (s.build_count) {
@@ -254,11 +257,11 @@ static void snapshot(GBContext *ctx) {
         FILE *f=fopen("logs/snapshot.bin","wb"); if(f){fwrite(ctx->wram,1,0x8000,f);fwrite(ctx->vram,1,0x4000,f);fwrite(ctx->eram,1,ctx->eram_size,f);fclose(f);}
     }
 }
-static void draw_sprite(uint32_t *out,int width,Sprite sp) {
+static void draw_sprite(uint32_t *out,int width,int left,Sprite sp) {
     int h=(s.lcdc&LCDC_OBJ_SIZE)?16:8;
     if(h==16)sp.tile&=0xfe;
     for(int y=0;y<h;y++)for(int x=0;x<8;x++) {
-        int sx=sp.x-s.left+x,sy=sp.y-s.cy+y;
+        int sx=sp.x-left+x,sy=sp.y-s.cy+y;
         if(sx<0||sx>=width||sy<0||sy>=144||sp.x+x<s.bound_left||sp.x+x>=s.bound_right)continue;
         int py=(sp.attr&0x40)?h-1-y:y,px=(sp.attr&0x20)?x:7-x;
         int a=((sp.attr&8)?0x2000:0)+sp.tile*16+py*2;
@@ -267,13 +270,13 @@ static void draw_sprite(uint32_t *out,int width,Sprite sp) {
     }
 }
 static int render(GBContext *ctx,uint32_t *out,int width,const uint32_t *native) {
-    s.left=view_left(s.cx,width);
+    int left=view_left(s.cx,width);
     if(!s.valid||!ctx->rom||width<=160)return 0;
     uint32_t bg_colors[32];for(int i=0;i<32;i++)bg_colors[i]=color(s.bg,i);
     for(int y=0;y<144;y++) {
       int cached_mx=-1,block_valid=0;uint8_t tiles[4],attrs[4];
       for(int x=0;x<width;x++) {
-        int wx=s.left+x,wy=s.cy+y,o=y*width+x,c=0;uint8_t attr=0;
+        int wx=left+x,wy=s.cy+y,o=y*width+x,c=0;uint8_t attr=0;
         if(wx>=s.bound_left&&wx<s.bound_right&&wy>=0) {
           if((wx>>4)!=cached_mx) {cached_mx=wx>>4;block_valid=mmx2_bg_block(ctx,s.bank,cached_mx,wy>>4,tiles,attrs);}
           if(block_valid) {
@@ -289,11 +292,11 @@ static int render(GBContext *ctx,uint32_t *out,int width,const uint32_t *native)
     }
     for(int i=39;i>=0;i--)if(!s.owned[i]){
         Sprite sp={s.cx+s.oam[i*4+1]-8,s.cy+s.oam[i*4]-16,s.oam[i*4+2],s.oam[i*4+3]};
-        draw_sprite(out,width,sp);
+        draw_sprite(out,width,left,sp);
     }
     for(int i=s.count-1;i>=0;i--) {
         Sprite sp=s.sprite[i];
-        draw_sprite(out,width,sp);
+        draw_sprite(out,width,left,sp);
     }
     /* Split the bottom HUD into left/right groups. Center other window UI,
      * preserving native window pixels and text transitions. */

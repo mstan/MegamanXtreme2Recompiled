@@ -53,6 +53,11 @@ The old `GBCRECOMP_VIEW_WIDTH` control is retired for this game branch.
   area's native camera limits plus the native screen width. Areas narrower than
   the requested view are centered with black padding. Sprites are clipped at
   those same area bounds, avoiding views into adjacent unauthored space.
+  When a continuous scene changes its room limits, the additional widescreen
+  re-centering eases by at most eight pixels per guest frame instead of jumping
+  immediately. Ordinary native scrolling remains direct, and the entire native
+  play area stays visible. Menus, map changes, teleports and width changes reset
+  the view immediately. The game's scripted one-way locks remain in force.
 * Enemy activation rectangles expand to the visible range. The previous scan's
   expanded rectangle is tracked separately so standing still does not repeatedly
   activate an entry. Native defeated/retired status and allocation logic remain
@@ -73,9 +78,8 @@ The experimental interpolation option and extra presentations have been removed.
 
 ## Validation
 
-The current build is awaiting the owner's manual playtest signoff. Automated
-checks have stopped at the owner's request. The checks below document existing
-coverage and are not a prerequisite for that signoff.
+The current build is awaiting the owner's manual playtest signoff. The checks
+below document tested routes; they do not establish all-stage compatibility.
 
 Run from the game worktree after building (Python 3, Windows):
 
@@ -96,7 +100,21 @@ client resizing through 1800x400. Save/load replay compares RAM and pixels.
 Reports and captures are written to `logs/`.
 Native mode also matched the original pre-experiment executable byte-for-byte
 at frames 300, 4400 and 4550 of the same input route. Pause/unpause and the
-160-pixel locked doorway area were visually checked at 32:9.
+160-pixel locked doorway area were visually checked at 32:9. The subsequent
+transition pass reproduced the opening-stage one-way camera lock at native width,
+bounded the extra widescreen re-centering, and verified identical composed pixels
+and camera state after saving/loading during the pan. Strict 6,500-frame routes
+at 16:9 and 32:9 also exercise snapshot restoration and held-R rewind.
+
+The portable camera fixture can be built with a C11 compiler:
+
+```powershell
+gcc -std=c11 -Wall -Wextra -Werror tools/test_mmx2_camera.c -o camera_test.exe
+./camera_test.exe
+```
+
+It covers narrowing/reopening rooms at 16:9, 32:9 and 1024-pixel width, native
+scrolling, native play-area visibility, scene changes, teleports and resizing.
 
 This is an experiment for playtesting, not a completed all-stage compatibility
 pass. Every boss, stage-specific raster effect, weapon and mid-room transition
@@ -119,8 +137,10 @@ Bindings apply only to the supported US ROM:
 
 Read taps preserve original ROM control flow and cycle accounting. Immediate
 hooks also work in interpreter fallback. Host inspection reads memory directly
-and never advances the emulated bus. Snapshot/capture state is rebuilt after
-save-state load; the native save-state format is unchanged.
+and never advances the emulated bus. The shared snapshot extension restores
+camera easing, actor captures and activation history together with guest state.
+Its version is now 2; states from earlier adaptive builds are rejected. Battery
+saves remain compatible.
 
 Local references reviewed: `nesrecomp/_wt-kirby-custom-widescreen` and
 `nesrecomp/_wt-smb-custom-widescreen`, particularly their world-coordinate

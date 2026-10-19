@@ -17,7 +17,10 @@ Select the matching CGB BIOS in **Settings → System** before PLAY. Firmware is
 verified against the native BIOS body and is not distributed with the game.
 Hold **R** to rewind. New file states and rewind restore the adaptive camera,
 actor captures and spawn edges together with guest state; old version-1 states
-are incompatible.
+are incompatible. The transition-camera update uses adaptive extension version 2
+and also rejects states from earlier adaptive builds. Battery saves are unaffected.
+Widescreen room locks now re-center gradually while retaining the game's
+scripted one-way progression.
 
 This repo is intentionally **lean**: it holds only the things that *define* this
 port — the recompiler config and the harvested seed list — plus the docs and tooling

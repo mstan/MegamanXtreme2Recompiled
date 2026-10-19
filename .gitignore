@@ -15,10 +15,12 @@
 !/recomp/launcher/boxart.tga
 !/Launch-Adaptive.ps1
 !/mmx2_map.h
+!/mmx2_camera.h
 !/game_build.cmake
 !/tools/
 !/tools/*.py
 !/tools/*.ps1
+!/tools/test_mmx2_camera.c
 !/ADAPTIVE.md
 !/extras.c
 !/.gitmodules

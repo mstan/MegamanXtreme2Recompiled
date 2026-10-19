@@ -1,14 +1,26 @@
-# Megaman Xtreme 2 — Static Recompilation (work in progress)
+# Mega Man Xtreme 2 — Adaptive widescreen experiment
 
 A static recompilation of **Mega Man Xtreme 2** (Game Boy Color) to native code,
 built on the [`gb-recompiled`](https://github.com/mstan/gbrecompiled) engine
 (SM83 machine code → C → native binary).
 
-> **Status: partially statically recompiled and running.** The game boots and runs
-> its main loop as native code, but it is **not yet 100% static** — a built-in SM83
-> **interpreter still handles the code the static analyzer hasn't covered** (and code
-> that fundamentally cannot be statically recompiled). This README documents exactly
-> where we are and the loop we use to push coverage further.
+> **Current validation:** the adaptive build passes 6,500-frame strict routes at
+> 16:9 and 32:9 with native CGB BIOS startup and zero interpreter execution.
+> These routes cover gameplay, pause/resume, save restoration and rb-engine rewind;
+> they do not establish coverage of every stage or a complete playthrough.
+
+The default build now needs private `dmg_boot.bin` (256 bytes) and
+`cgb_boot.bin` (2304 bytes) under `gb-recompiled/boot_roms/`, or an explicit
+`GBRECOMP_BIOS_DIR` CMake path. Initialize nested dependencies with
+`git submodule update --init --recursive gb-recompiled recomp-ui`.
+Select the matching CGB BIOS in **Settings → System** before PLAY. Firmware is
+verified against the native BIOS body and is not distributed with the game.
+Hold **R** to rewind. New file states and rewind restore the adaptive camera,
+actor captures and spawn edges together with guest state; old version-1 states
+are incompatible. The transition-camera update uses adaptive extension version 2
+and also rejects states from earlier adaptive builds. Battery saves are unaffected.
+Widescreen room locks now re-center gradually while retaining the game's
+scripted one-way progression.
 
 This repo is intentionally **lean**: it holds only the things that *define* this
 port — the recompiler config and the harvested seed list — plus the docs and tooling
@@ -17,7 +29,7 @@ vendored here (see [Dependencies](#dependencies) and [What's in this repo](#what
 
 ---
 
-## TL;DR — where we are
+## Historical coverage sweep
 
 | Metric | Value |
 |---|---|
@@ -52,12 +64,12 @@ such fallback. Two distinct causes:
    discovery relies purely on heuristics + recursive descent and misses indirect /
    bank-switched / table-driven targets. **These are recoverable** — that's what the
    harvest loop does.
-2. **Code that doesn't exist statically.** The game copies a tiny routine into HRAM
-   at runtime (the OAM-DMA-wait loop — the CPU can only touch HRAM during DMA). It
-   isn't in the ROM as code, so it *cannot* be statically recompiled. The runtime
-   handles this class with hand-written native **stubs**
-   (`gbrt_try_execute_hram_stub` / `_ram_stub` / `_highmem_stub` in `runtime/src/gbrt.c`).
-   MMX2's variant isn't matched by the current stub patterns yet — see below.
+2. **Copied RAM code.** The game copies its DMA helper from ROM into HRAM.
+   The current finder proves that copy and compiles its ROM source as a checked
+   native RAM body, including the `0xFF87` resume point. Unrecognized or changed
+   RAM images still enter the accounted interpreter. Historical hand-written
+   shortcuts remain a developer RAM-HLE build choice; the default executes the
+   checked native body or actual guest instructions.
 
 ---
 
@@ -100,82 +112,23 @@ is now the built-in, engine-wide harvester.)
 
 ## Build & run
 
-### Dependencies
+The experimental adaptive widescreen mod replaces the old 16:9 path, including
+32:9, enemy activation/culling across the view, bounded camera movement, and
+HUD/dialogue anchoring. Presentation follows the original game cadence.
 
-- **Engine:** [`gb-recompiled`](https://github.com/mstan/gbrecompiled) (the fork
-  with the analyzer/runtime work). Clone it as a sibling directory; `runtime_dir` in
-  the TOML points at `../../gb-recompiled/runtime`, so the expected layout is:
-  ```
-  <workspace>/
-    gb-recompiled/          # the engine (built separately)
-    Megaman Xtreme 2/       # THIS repo
-  ```
-  > ⚠️ The analyzer/runtime changes this port depends on may be **uncommitted** in the
-  > engine fork. This repo will only build standalone once those engine changes are
-  > committed and pushed to `gb-recompiled`.
-- **Toolchain (Windows / msys2 mingw64):** GCC, CMake, Ninja, SDL2. The engine's
-  build conflicts with devkitPro on `PATH`; export a clean PATH first.
-- **ROM:** a Mega Man Xtreme 2 (U) GBC image at `roms/Megaman Xtreme 2 (U) [C][!].gbc`
-  (CRC `0x8FEDB6D8`). **Not included** — provide your own dump. See [Legal](#legal).
+See [ADAPTIVE.md](ADAPTIVE.md) for the pinned dependencies, build requirements,
+architecture, verified ROM bindings, validation and current playtesting limits.
+The US ROM (CRC32 `8FEDB6D8`) is required and is not included.
 
-### Commands
-
-```bash
-export CLEAN_PATH="/c/msys64/mingw64/bin:/c/msys64/usr/bin:/c/Windows/system32:/c/Windows"
-
-# 0. Build the engine once (in the gb-recompiled checkout) — see its README.
-PATH="$CLEAN_PATH" ninja -C ../gb-recompiled/build gbrecomp
-
-# 1. Generate C from the ROM, driven by the TOML (+ harvested seeds).
-PATH="$CLEAN_PATH" ../gb-recompiled/build/bin/gbrecomp.exe --config megaman_xtreme2.toml
-
-# 2. Configure + build the generated project.
-PATH="$CLEAN_PATH" cmake -G Ninja -S generated -B generated/build \
-  -DCMAKE_C_COMPILER=/c/msys64/mingw64/bin/gcc.exe \
-  -DCMAKE_CXX_COMPILER=/c/msys64/mingw64/bin/g++.exe \
-  -DCMAKE_MAKE_PROGRAM=/c/msys64/mingw64/bin/ninja.exe
-PATH="$CLEAN_PATH" ninja -C generated/build      # -> generated/build/Megaman_Xtreme_2.exe
-
-# 3. Run it (SDL window; TCP debug server on 127.0.0.1:4370).
-PATH="$CLEAN_PATH" ./generated/build/Megaman_Xtreme_2.exe
-
-# 4. Harvest the new run's fallbacks into the manifest, then GOTO 1.
-PATH="$CLEAN_PATH" ../gb-recompiled/build/bin/gbrecomp.exe \
-  --harvest generated/build/interp_fallbacks.log --manifest dispatch_misses.toml
+```powershell
+./Launch-Adaptive.ps1 -Build -Aspect fit
+./Launch-Adaptive.ps1 -Aspect '32:9'
 ```
 
----
-
-## Experimental widescreen build
-
-Widescreen is opt-in and remains disabled by default. The parallel config keeps
-the canonical `generated/` tree untouched:
-
-```bash
-PATH="$CLEAN_PATH" ../gb-recompiled/build/bin/gbrecomp.exe \
-  --config megaman_xtreme2_ws.toml
-PATH="$CLEAN_PATH" cmake -G Ninja -S generated_ws -B generated_ws/build \
-  -DCMAKE_C_COMPILER=/c/msys64/mingw64/bin/gcc.exe \
-  -DCMAKE_CXX_COMPILER=/c/msys64/mingw64/bin/g++.exe \
-  -DCMAKE_MAKE_PROGRAM=/c/msys64/mingw64/bin/ninja.exe
-PATH="$CLEAN_PATH" ninja -C generated_ws/build
-GBCRECOMP_VIEW_WIDTH=256 PATH="$CLEAN_PATH" \
-  ./generated_ws/build/Megaman_Xtreme_2.exe
-```
-
-The module carries signed sprite X through the runtime sidecar and supplies
-margin BG tiles from a validated clone of MMX2's map lookup and 2x2 metatile
-writer. The native object window already covers the complete 256-pixel view, so
-it is deliberately left unchanged to avoid extra OAM pressure. The cache opens
-only when its ROM bank matches a native streamer-edge column with zero
-mismatches; unsupported scenes remain pillarboxed. MMX2's low-only native
-sprite draws invalidate the 16-bit unwrap context, while full low/high pairs
-remain eligible for margin placement; this prevents a stale high byte from
-moving native sprites by 256 pixels. The separate normal-buster viewport test
-is extended only for shots in the armed margins; live OAM traces reach raw X
-218 on the right and wrap into the signed left margin instead of retiring at
-the native edge. No generated C is edited, and native-width dumps are
-byte-identical with the module present.
+Fit follows the window aspect. Enable the checkbox in recomp-ui's **Mods →
+Adaptive widescreen (Experimental)**, then choose an aspect. Play
+saves the settings; unticking the mod restores native output. Generated code now lives
+under `generated_adaptive/`; the old widescreen config was removed.
 
 ---
 
@@ -184,15 +137,10 @@ byte-identical with the module present.
 1. **Keep ROM fallback coverage converged.** The current native and widescreen
    smoke tests report zero ROM-resident fallbacks. Continue harvesting longer
    representative playthroughs if a new bank/address appears.
-2. **Close the HRAM `0xFF87` fallback** — the dominant remaining one. It's the
-   runtime-copied OAM-DMA-wait loop, so it's not a missing ROM function. Two options:
-   - *Quick:* capture MMX2's actual HRAM bytes (Ghidra / debug-server dump — do **not**
-     guess) and add the pattern to `gbrt_try_execute_hram_stub`.
-   - *Complete (preferred):* detect the ROM→HRAM copy at init, recompile the ROM
-     **source** of the routine, and alias the HRAM entry to that native function. This
-     makes any runtime-relocated routine truly static, for every game — not per-pattern.
-     Either way the native replacement must reproduce **cycle timing** (the PPU/DMA
-     state machines are cycle-driven).
+2. **Preserve copied-code and DMA timing coverage.** The native `0xFF87` resume
+   now works across caller banks. Keep the engine's normal/double-speed fixtures
+   with WRAM stack reads around DMA completion; an HRAM-only stack test misses
+   the blocked-bus return bug.
 3. **Broaden widescreen live-play validation** across enemy/projectile entry,
    boss rooms, stage transitions, and savestate restore before enabling it in a
    release build.
@@ -200,7 +148,7 @@ byte-identical with the module present.
 ### Note on current build/seed state
 The manifest currently holds **488** seeds (the prior 450 `.trace` entries migrated
 forward, plus deeper sites harvested from fuller playthroughs through 2026-07-17).
-`generated/` is gitignored, so this is purely a "re-run step 1–2 to catch up" note.
+`generated_adaptive/` is gitignored, so this is purely a "re-run step 1–2 to catch up" note.
 
 ---
 
@@ -209,13 +157,17 @@ forward, plus deeper sites harvested from fuller playthroughs through 2026-07-17
 | Path | Purpose |
 |---|---|
 | `megaman_xtreme2.toml` | Recompiler config: ROM path/CRC, output, options |
-| `megaman_xtreme2_ws.toml` | Parallel opt-in widescreen config; outputs to `generated_ws/` |
-| `extras.c` | Game hooks for widescreen culling, sprites, and validated margin BG cache |
+| `mmx2_adaptive.c`, `mmx2_map.h` | Custom world renderer, actor capture and adaptive game hooks |
+| `mmx2_mods.c`, `mmx2_mods.h`, `game_build.cmake` | Launcher mod controls, persistence and source integration |
+| `recomp/launcher/boxart.tga` | Xtreme 2 launcher box art |
+| `Launch-Adaptive.ps1`, `tools/` | Build/run launcher and isolated regression probes |
+| `ADAPTIVE.md` | Experiment setup, implementation and validation |
+| `extras.c` | Game identity and custom-renderer registration |
 | `dispatch_misses.toml` | Tier-0 manifest: harvested zero-FP function-entry seeds (auto-ingested) |
 | `README.md` | This file |
 | `.gitignore` | Whitelist model — only the source files above are tracked; ROM/build/logs excluded |
 
-**Not tracked (regenerable or external):** `generated/` (recompiler output + build
+**Not tracked (regenerable or external):** `generated_adaptive/` (recompiler output + build
 tree), `roms/` (the ROM), `logs/`, `interp_fallbacks.log`, and the `gb-recompiled`
 engine.
 
@@ -225,7 +177,7 @@ engine.
 
 - **Zero false positives in code discovery.** Decoding data as code is a failure.
   Trace-harvested seeds are safe because they provably executed.
-- **Never edit generated code** (`generated/*.c`). It's a build artifact — fix the
+- **Never edit generated code** (`generated_adaptive/*.c`). It's a build artifact — fix the
   engine (`gb-recompiled/recompiler` or `runtime`) and regenerate.
 - **Ghidra before guessing** runtime/crash behavior (engine RULE 0).
 

@@ -1,5 +1,31 @@
 # Mega Man Xtreme 2 — Adaptive widescreen experiment
 
+## Shared desktop source build
+
+Windows and Linux desktop builds use the pinned gbcllr source in
+[`games.json`](games.json), the shared GB/GBC launcher and native mod packages.
+Fresh profiles use adaptive Fit to screen; explicit saved choices are preserved.
+The original cartridge and native saves are retained. The existing Android and
+legacy source files remain available below.
+
+Obtain gbcllr at `engine_revision`, initialize its pinned submodules, then use
+CMake 3.24+, Ninja, Python 3.11+, GNU-extension GCC/Clang, SDL2 and OpenGL:
+
+```sh
+cmake -S . -B build-xtreme2 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DGBCLLR_ROOT="/path/to/gbcllr" \
+  -DGAME=xtreme2 -DGBCLLR_ROM="/path/to/owned/game.gbc"
+cmake --build build-xtreme2 --parallel 1
+ctest --test-dir build-xtreme2 --output-on-failure --no-tests=error
+```
+
+Supply a matching CGB boot ROM in the launcher or with `GBCLLR_BOOT_ROM`.
+Run the generated `Play.cmd` or `Play.sh` beside the runtime. Source defaults
+select frame-picture and operation audio services, native waits and elapsed
+CGB timers. Connected-play UI is included; general network qualification is
+separate. ROMs, boot ROMs, generated code, binaries and player saves are not
+stored in this repository.
+
 Windows release ZIPs include runtime DLLs and launcher assets. Supply the
 supported US ROM and original 2304-byte CGB BIOS; neither is distributed.
 The Android ARM64 APK imports these files once through its setup screen and

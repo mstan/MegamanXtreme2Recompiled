@@ -1,0 +1,12 @@
+{
+  "engine_revision": "9a28cd69d13e45186bbb1d24f1eb477b4c73b8d7",
+  "default": "xtreme2",
+  "games": {
+    "xtreme2": {
+      "title": "Mega Man Xtreme 2",
+      "model": "cgb",
+      "sha256": "e37a14a8e61bd64f2226dacc26a7ee75dd90abfcf88c5016eb97b76ecda0ddca",
+      "boxart": "assets/boxart/xtreme2.tga"
+    }
+  }
+}

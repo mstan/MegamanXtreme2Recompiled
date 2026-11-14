@@ -39,3 +39,12 @@
 # interp_fallbacks.log   runtime trace (input to: gbrecomp --harvest)
 # *.exe *.obj *.o *.a    native build artifacts
 # imgui.ini keybinds.ini runtime UI state
+
+# Shared desktop consumer inputs; generated/runtime data remain ignored.
+!/CMakeLists.txt
+!/games.json
+!/assets/
+!/assets/boxart/
+!/assets/boxart/README.md
+!/assets/boxart/xtreme2.png
+!/assets/boxart/xtreme2.tga

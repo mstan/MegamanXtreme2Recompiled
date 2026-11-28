@@ -1,15 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
-project(xtreme2 LANGUAGES C CXX)
+project(gbcllr_game_consumer LANGUAGES C CXX)
 set(GBCLLR_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/gbcllr" CACHE PATH "Pinned gbcllr source checkout")
 if(NOT EXISTS "${GBCLLR_ROOT}/cmake/GBCLLRGame.cmake")
-  message(FATAL_ERROR "Set GBCLLR_ROOT to the engine checkout recorded in games.json")
+  message(FATAL_ERROR "Initialize the pinned engine: git submodule update --init --recursive")
 endif()
-# Fixed, qualified CGB execution services; explicit cache choices remain available.
-set(GBCLLR_DISPLAY_SERVICE FRAME CACHE STRING "CGB picture service")
-set(GBCLLR_AUDIO_SERVICE OPERATION_DMG CACHE STRING "CGB audio service")
-option(GBCLLR_NATIVE_WAIT "CGB native wait operations" ON)
-set(GBCLLR_TIMER_SERVICE ELAPSED CACHE STRING "CGB timer service")
-option(GBCLLR_CABLE_EVENT_HORIZONS "CGB cable event scheduling" ON)
-
 include("${GBCLLR_ROOT}/cmake/GBCLLRGame.cmake")
 gbcllr_game("${CMAKE_CURRENT_SOURCE_DIR}/games.json")

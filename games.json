@@ -2,7 +2,7 @@
   "format": 2,
   "id": "mega-man-xtreme-2",
   "name": "Mega Man Xtreme 2",
-  "engine_revision": "103035510b2e72fffb7d57d96380dcb20d13e9a4",
+  "engine_revision": "1fec38289667fa376edfd10c791f283f3008f64d",
   "default": "xtreme2",
   "games": {
     "xtreme2": {
@@ -17,7 +17,9 @@
           "end": 19006,
           "destination": 65408
         }
-      ]
+      ],
+      "mod": "builtin:xtreme2-adaptive",
+      "mod_author": "gbcllr and Mega Man Xtreme 2 Recomp contributors"
     }
   }
 }

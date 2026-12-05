@@ -18,7 +18,9 @@ On first Play with no current save, the app automatically looks for the earlier
 release's `Megaman_Xtreme_2.sav` (then the cartridge header title plus `.sav`)
 beside the selected cartridge, beside this app, in this app's immediate sibling
 folders, then in the cartridge folder's immediate sibling folders.
-The original is kept and existing progress is never replaced. Controls from
+The original is kept and existing progress is never replaced. An old save is
+copied in once; clearing the save afterwards starts fresh, and the launcher's
+save Import can bring a file in again. Controls from
 the earlier release start fresh; set your preferred bindings in Settings.
 Existing gbcllr controls and progress are kept.
 

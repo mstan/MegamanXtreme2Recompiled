@@ -14,6 +14,12 @@ build that created them. No boot ROM is required for native startup.
 There is no release of this shared-app version yet. Earlier release archives
 predate this migration.
 
+On first Play, a correctly sized in-game save from the earlier release is
+copied automatically from beside the selected cartridge or the app when no
+current save exists. The original file is kept and existing progress is never
+replaced. Controls from the earlier release start fresh; set your preferred
+bindings in Settings. Existing gbcllr controls and progress are kept.
+
 ## Build from source
 
 Initialize the pinned engine and its dependencies:
@@ -33,6 +39,5 @@ python gbcllr/tools/package_game.py --manifest games.json \
 ```
 
 This stages a quick development app under `preview/mega-man-xtreme-2-review`.
-Open `gbcllr-run.exe` on Windows or `gbcllr-run` on Linux, select the original
-cartridge and choose Play. Cartridge images, generated source, binaries,
+Open the built app, select the original cartridge and choose Play. Cartridge images, generated source, binaries,
 player saves and personal settings are not committed here.

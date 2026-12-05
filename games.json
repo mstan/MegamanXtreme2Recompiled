@@ -2,14 +2,15 @@
   "format": 2,
   "id": "mega-man-xtreme-2",
   "name": "Mega Man Xtreme 2",
-  "engine_revision": "56777cd35eb99b04a07dbfc402f39172767c94fa",
+  "engine_revision": "7839600aca9dad378b856a2e1a96178d62fbee4b",
   "default": "xtreme2",
   "games": {
     "xtreme2": {
       "title": "Mega Man Xtreme 2",
       "model": "cgb",
       "sha256": "e37a14a8e61bd64f2226dacc26a7ee75dd90abfcf88c5016eb97b76ecda0ddca",
-      "boxart": "assets/boxart/xtreme2.tga"
+      "boxart": "assets/boxart/xtreme2.tga",
+      "legacy_save": true
     }
   }
 }
